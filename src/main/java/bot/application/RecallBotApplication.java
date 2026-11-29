@@ -1,6 +1,5 @@
 package bot.application;
 
-import bot.application.Dialogue;
 import bot.application.repository.CardRepository;
 import bot.application.repository.ReviewRepository;
 import bot.domain.Card;
@@ -8,6 +7,7 @@ import bot.domain.Deck;
 import bot.infrastructure.repository.InMemoryCardRepository;
 import bot.infrastructure.repository.InMemoryReviewRepository;
 import bot.presentation.console.Console;
+import bot.presentation.telegram.ManagerDialogue;
 import org.telegram.telegrambots.meta.TelegramBotsApi;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import bot.presentation.telegram.TelegramBot;
