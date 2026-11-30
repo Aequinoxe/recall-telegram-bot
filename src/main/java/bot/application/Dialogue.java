@@ -46,7 +46,7 @@ public class Dialogue {
 
         this.algorithm = algorithm;
 
-        this.cards = cardRepository.findByDeckId(deck.getId());
+        this.cards = cardRepository.findDueCardsByDeckId(deck.getId(), Instant.now());
     }
 
     public boolean isActive() {

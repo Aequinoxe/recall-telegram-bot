@@ -295,4 +295,63 @@ class DialogueTest {
 
         assertEquals(4, repository.savedReviews.size());
     }
+
+    @Test
+    void shouldSelectOnlyDueCardsForTraining() {
+        Instant now = Instant.now();
+
+        // Новая карточка должна попасть в тренировку
+        Card newCard = new Card(1L, 1L, "apple", "яблоко");
+
+        // Карточка(вчера) должна попасть в тренировку
+        Card dueCard = new Card(2L, 1L, "book", "книга");
+        dueCard.setNextReviewAt(now.minus(java.time.Duration.ofDays(1)));
+
+        // Карточка, которую нужно повторить завтра, не должна попасть в тренировку
+        Card futureCard = new Card(3L, 1L, "house", "дом");
+        futureCard.setNextReviewAt(now.plus(java.time.Duration.ofDays(1)));
+
+        Dialogue dialogue = createDialogue(
+                List.of(newCard, dueCard, futureCard),
+                new RecordingReviewRepository()
+        );
+
+        // Проверка, что выдались только 1-я и 2-я карточки
+        assertEquals(1L, dialogue.start().orElseThrow().getId());
+
+        dialogue.flipCard();
+        assertEquals(2L, dialogue.processGrade(Review.ReviewResult.GOOD).orElseThrow().getId());
+
+        dialogue.flipCard();
+        assertTrue(dialogue.processGrade(Review.ReviewResult.GOOD).isEmpty());
+    }
+
+    @Test
+    void shouldUpdateCardScheduleAndSaveProgressAfterGrade() {
+        Card card = new Card(1L, 1L, "apple", "яблоко");
+        Deck deck = new Deck(1L, "English", 1L);
+        InMemoryCardRepository cardRepository = new InMemoryCardRepository(List.of(card));
+        RecordingReviewRepository reviewRepository = new RecordingReviewRepository();
+
+        // перенос показа карточки на +1 день
+        SpacedRepetitionAlgorithm testAlgorithm = (c, grade, now) ->
+                c.setNextReviewAt(now.plus(java.time.Duration.ofDays(1)));
+
+        Dialogue dialogue = new Dialogue(
+                deck,
+                cardRepository,
+                reviewRepository,
+                testAlgorithm,
+                new AtomicLong(1)::getAndIncrement
+        );
+
+        dialogue.start();
+        dialogue.flipCard();
+        dialogue.processGrade(Review.ReviewResult.GOOD);
+
+        // Проверяем, что дата обновилась и карточка больше не попадает в выборку на сегодня
+        assertNotNull(card.getNextReviewAt());
+        assertTrue(cardRepository.findDueCardsByDeckId(1L, Instant.now()).isEmpty());
+    }
+
 }

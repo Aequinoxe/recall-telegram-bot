@@ -1,9 +1,11 @@
 package bot.presentation.telegram;
 
 import bot.application.IdGenerator;
+import bot.application.SpacedRepetitionAlgorithm;
 import bot.application.repository.ReviewRepository;
 import bot.domain.Card;
 import bot.domain.Deck;
+import bot.domain.Review;
 import bot.infrastructure.repository.InMemoryCardRepository;
 import bot.infrastructure.repository.InMemoryReviewRepository;
 import bot.presentation.BotMessages;
@@ -23,6 +25,15 @@ class ManagerDialogueTest {
         InMemoryCardRepository cardRepository =
                 new InMemoryCardRepository(cards);
 
+        // переносим показ на +1 день при любой оценке кроме AGAIN заглушка
+        SpacedRepetitionAlgorithm algorithm = (card, grade, now) -> {
+            if (grade == Review.ReviewResult.AGAIN) {
+                card.setNextReviewAt(now);
+            } else {
+                card.setNextReviewAt(now.plus(java.time.Duration.ofDays(1)));
+            }
+        };
+
         ReviewRepository reviewRepository =
                 new InMemoryReviewRepository();
 
@@ -32,6 +43,7 @@ class ManagerDialogueTest {
                 deck,
                 cardRepository,
                 reviewRepository,
+                algorithm,
                 idGenerator::getNextId
         );
     }
@@ -294,7 +306,7 @@ class ManagerDialogueTest {
         manager.handleMessage(100L, "/train");
         manager.handleMessage(100L, "/flip");
 
-        String finishResponse = manager.handleMessage(100L, "3");
+        String finishResponse = manager.handleMessage(100L, "1");
 
         assertTrue(finishResponse.contains("Тренировка завершена"));
 
@@ -327,5 +339,26 @@ class ManagerDialogueTest {
         String responseUser2 = manager.handleMessage(user2, "/continue");
 
         assertTrue(responseUser2.contains("apple"));
+    }
+
+    @Test
+    void shouldNotRepeatLearnedCardsInNextTrainingSession() {
+        ManagerDialogue manager = createManager(createCards());
+        long chatId = 12345L;
+
+        manager.handleMessage(chatId, "/start");
+        manager.handleMessage(chatId, "/train");
+
+        // Проходим первую карточку ("apple") на оценку 3
+        manager.handleMessage(chatId, "/flip");
+        manager.handleMessage(chatId, "3");
+
+        // Проходим вторую карточку ("book") на оценку 3
+        manager.handleMessage(chatId, "/flip");
+        manager.handleMessage(chatId, "3");
+
+        // Пытаемся сразу запустить новую тренировку(должно быть пусто)
+        String secondTrainResponse = manager.handleMessage(chatId, "/train");
+        assertEquals(BotMessages.NO_CARDS, secondTrainResponse);
     }
 }
