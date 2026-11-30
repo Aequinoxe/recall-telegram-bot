@@ -1,6 +1,7 @@
 package bot.presentation.telegram;
 
 import bot.application.Dialogue;
+import bot.application.SpacedRepetitionAlgorithm;
 import bot.application.repository.CardRepository;
 import bot.application.repository.ReviewRepository;
 import bot.domain.Card;
@@ -21,6 +22,7 @@ public class ManagerDialogue {
     private final CardRepository cardRepository;
     private final ReviewRepository reviewRepository;
     private final LongSupplier reviewIdGenerator;
+    private final SpacedRepetitionAlgorithm algorithm;
 
     // Отдельная тренировка для каждого Telegram-чата.
     private final Map<Long, Dialogue> dialogues = new ConcurrentHashMap<>();
@@ -32,11 +34,13 @@ public class ManagerDialogue {
             Deck deck,
             CardRepository cardRepository,
             ReviewRepository reviewRepository,
+            SpacedRepetitionAlgorithm algorithm,
             LongSupplier reviewIdGenerator
     ) {
         this.deck = deck;
         this.cardRepository = cardRepository;
         this.reviewRepository = reviewRepository;
+        this.algorithm = algorithm;
         this.reviewIdGenerator = reviewIdGenerator;
     }
 
@@ -87,6 +91,7 @@ public class ManagerDialogue {
                     deck,
                     cardRepository,
                     reviewRepository,
+                    algorithm,
                     reviewIdGenerator
             );
 

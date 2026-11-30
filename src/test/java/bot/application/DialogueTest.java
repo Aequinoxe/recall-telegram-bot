@@ -52,6 +52,7 @@ class DialogueTest {
                 deck,
                 cardRepository,
                 reviewRepository,
+                (card, grade, now) -> {},
                 idGenerator::getAndIncrement
         );
     }

@@ -4,6 +4,7 @@ import bot.application.repository.CardRepository;
 import bot.application.repository.ReviewRepository;
 import bot.domain.Card;
 import bot.domain.Deck;
+import bot.domain.Review;
 import bot.infrastructure.repository.InMemoryCardRepository;
 import bot.infrastructure.repository.InMemoryReviewRepository;
 import bot.presentation.console.Console;
@@ -13,6 +14,7 @@ import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import bot.presentation.telegram.TelegramBot;
 import org.telegram.telegrambots.updatesreceivers.DefaultBotSession;
 
+import java.time.Duration;
 import java.util.List;
 
 public class RecallBotApplication {
@@ -36,6 +38,17 @@ public class RecallBotApplication {
         ReviewRepository reviewRepository =
                 new InMemoryReviewRepository();
 
+        //заглушка
+        SpacedRepetitionAlgorithm algorithm = (card, grade, now) -> {
+            if (grade == Review.ReviewResult.AGAIN) {
+                // Если не вспомнил — оставляем карточку
+                card.setNextReviewAt(now);
+            } else {
+                // Если вспомнил  — откладываем
+                card.setNextReviewAt(now.plus(Duration.ofDays(1)));
+            }
+        };
+
         IdGenerator idGenerator = new IdGenerator();
 
         if (args.length > 0 && args[0].equalsIgnoreCase("console")) {
@@ -43,6 +56,7 @@ public class RecallBotApplication {
                     deck,
                     cardRepository,
                     reviewRepository,
+                    algorithm,
                     idGenerator::getNextId
             );
 
@@ -53,6 +67,7 @@ public class RecallBotApplication {
                     deck,
                     cardRepository,
                     reviewRepository,
+                    algorithm,
                     idGenerator::getNextId
             );
             // потом задать тут токен
