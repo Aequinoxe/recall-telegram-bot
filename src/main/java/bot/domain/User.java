@@ -1,21 +1,22 @@
 package bot.domain;
 
 import java.time.Instant;
+import java.util.UUID;
 
 public class User {
-    private final long id;
+    private final UUID id;
     private String name;
     private Instant lastReviewAt;
     private int streakDays;
     private boolean notificationsEnabled;
 
-    public User(long id, String name) {
+    public User(UUID id, String name) {
         this.id = id;
         this.name = name;
         this.notificationsEnabled = true;
     }
 
-    public long getId() {
+    public UUID getId() {
         return id;
     }
 

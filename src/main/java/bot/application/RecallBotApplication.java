@@ -14,6 +14,7 @@ import bot.presentation.telegram.TelegramBot;
 import org.telegram.telegrambots.updatesreceivers.DefaultBotSession;
 
 import java.util.List;
+import java.util.UUID;
 
 public class RecallBotApplication {
 
@@ -21,30 +22,25 @@ public class RecallBotApplication {
     }
 
     public static void main(String[] args) {
-        Deck deck = new Deck(1L, "English", 1L);
-
+        IdGenerator idGenerator = new IdGenerator();
+        UUID deckId = idGenerator.generate();
+        UUID userId = idGenerator.generate();
+        Deck deck = new Deck(deckId, "English", userId);
         List<Card> cards = List.of(
-                new Card(1L, 1L, "apple", "яблоко"),
-                new Card(2L, 1L, "book", "книга"),
-                new Card(3L, 1L, "house", "дом"),
-                new Card(4L, 1L, "equation", "уравнение")
+                new Card(idGenerator.generate(), deckId, "apple", "яблоко"),
+                new Card(idGenerator.generate(), deckId, "book", "книга"),
+                new Card(idGenerator.generate(), deckId, "house", "дом"),
+                new Card(idGenerator.generate(), deckId, "equation", "уравнение")
         );
 
-        CardRepository cardRepository =
-                new InMemoryCardRepository(cards);
-
-        ReviewRepository reviewRepository =
-                new InMemoryReviewRepository();
-
-        IdGenerator idGenerator = new IdGenerator();
-
-        if (args.length > 0 && args[0].equalsIgnoreCase("console")) {
-            Dialogue dialogue = new Dialogue(
-                    deck,
-                    cardRepository,
-                    reviewRepository,
-                    idGenerator::getNextId
-            );
+        CardRepository cardRepository = new InMemoryCardRepository(cards);
+        ReviewRepository reviewRepository = new InMemoryReviewRepository();
+        Dialogue dialogue = new Dialogue(
+                deck,
+                cardRepository,
+                reviewRepository,
+                idGenerator::generate
+        );
 
             Console console = new Console(dialogue);
             console.run();
