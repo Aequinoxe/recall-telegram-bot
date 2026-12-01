@@ -11,9 +11,12 @@ import java.util.Optional;
 import java.util.function.LongSupplier;
 
 public class Dialogue {
+    private final CardRepository cardRepository;
     private final ReviewRepository reviewRepository;
+    private final SpacedRepetitionAlgorithm algorithm;
     private final LongSupplier reviewIdGenerator;
     private final List<Card> cards;
+
     private DialogueState currentState =
             DialogueState.NOT_STARTED;
     private Card currentCard;
@@ -32,13 +35,18 @@ public class Dialogue {
             Deck deck,
             CardRepository cardRepository,
             ReviewRepository reviewRepository,
+            SpacedRepetitionAlgorithm algorithm,
             LongSupplier reviewIdGenerator
     ) {
+        this.cardRepository = cardRepository;
+
         this.reviewRepository = reviewRepository;
 
         this.reviewIdGenerator = reviewIdGenerator;
 
-        this.cards = cardRepository.findByDeckId(deck.getId());
+        this.algorithm = algorithm;
+
+        this.cards = cardRepository.findDueCardsByDeckId(deck.getId(), Instant.now());
     }
 
     public boolean isActive() {
@@ -80,13 +88,21 @@ public class Dialogue {
             throw new IllegalArgumentException("Оценка не может быть null");
         }
 
+        Instant now = Instant.now();
+        // Сохраняем факт оценки
         Review review = new Review(
                 reviewIdGenerator.getAsLong(),
                 currentCard.getId(),
                 result,
-                Instant.now()
+                now
         );
         reviewRepository.save(review);
+
+        // Пересчитываем дату следующего показа
+        algorithm.updateCardSchedule(currentCard, result, now);
+
+        //Сохраняем карточку с новой датой
+        cardRepository.update(currentCard);
         return toNextCard();
     }
 

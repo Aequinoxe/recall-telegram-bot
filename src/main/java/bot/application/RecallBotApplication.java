@@ -1,14 +1,20 @@
 package bot.application;
 
-import bot.application.Dialogue;
 import bot.application.repository.CardRepository;
 import bot.application.repository.ReviewRepository;
 import bot.domain.Card;
 import bot.domain.Deck;
+import bot.domain.Review;
 import bot.infrastructure.repository.InMemoryCardRepository;
 import bot.infrastructure.repository.InMemoryReviewRepository;
 import bot.presentation.console.Console;
+import bot.presentation.telegram.ManagerDialogue;
+import org.telegram.telegrambots.meta.TelegramBotsApi;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
+import bot.presentation.telegram.TelegramBot;
+import org.telegram.telegrambots.updatesreceivers.DefaultBotSession;
 
+import java.time.Duration;
 import java.util.List;
 
 public class RecallBotApplication {
@@ -32,16 +38,43 @@ public class RecallBotApplication {
         ReviewRepository reviewRepository =
                 new InMemoryReviewRepository();
 
+        //под 3
+        SpacedRepetitionService repetitionService = new SpacedRepetitionService();
+        SpacedRepetitionAlgorithm algorithm = repetitionService::processReview;
+
         IdGenerator idGenerator = new IdGenerator();
 
-        Dialogue dialogue = new Dialogue(
-                deck,
-                cardRepository,
-                reviewRepository,
-                idGenerator::getNextId
-        );
+        if (args.length > 0 && args[0].equalsIgnoreCase("console")) {
+            Dialogue dialogue = new Dialogue(
+                    deck,
+                    cardRepository,
+                    reviewRepository,
+                    algorithm,
+                    idGenerator::getNextId
+            );
 
-        Console console = new Console(dialogue);
-        console.run();
-    }
+            Console console = new Console(dialogue);
+            console.run();
+        } else {
+            ManagerDialogue managerDialogue = new ManagerDialogue(
+                    deck,
+                    cardRepository,
+                    reviewRepository,
+                    algorithm,
+                    idGenerator::getNextId
+            );
+            // потом задать тут токен
+            String botToken = System.getenv().getOrDefault("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE");
+            String botUsername = System.getenv().getOrDefault("BOT_USERNAME", "YOUR_BOT_USERNAME_HERE");
+
+            try {
+                TelegramBotsApi botsApi =
+                        new TelegramBotsApi(DefaultBotSession.class);
+                botsApi.registerBot(new TelegramBot(botToken, botUsername, managerDialogue));
+                System.out.println("Telegram-бот успешно запущен!");
+            } catch (TelegramApiException e) {
+                e.printStackTrace();
+            }
+        }
+        }
 }

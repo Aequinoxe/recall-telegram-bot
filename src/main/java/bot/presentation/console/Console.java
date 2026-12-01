@@ -2,11 +2,14 @@ package bot.presentation.console;
 
 import bot.application.Dialogue;
 import bot.domain.Card;
-import static bot.domain.Review.ReviewResult.*;
+import bot.domain.Review;
+import bot.presentation.BotMessages;
 
 import java.util.Locale;
-import java.util.Scanner;
 import java.util.Optional;
+import java.util.Scanner;
+
+import static bot.domain.Review.ReviewResult.*;
 
 public class Console {
 
@@ -18,21 +21,22 @@ public class Console {
     }
 
     private void showCard(Card card) {
-        System.out.println("Слово: " + card.getFront());
-        System.out.println("Нажмите Enter, чтобы открыть ответ.");
+        System.out.println(
+                BotMessages.CONSOLE_CARD_PROMPT.formatted(card.getFront())
+        );
     }
 
     private void showNextCard(Optional<Card> cardOpt) {
         if (cardOpt.isPresent()) {
             showCard(cardOpt.get());
         } else {
-            System.out.println(ConsoleMessages.TRAINING_FINISHED);
+            System.out.println(BotMessages.TRAINING_FINISHED);
         }
     }
 
     public void run() {
-        System.out.println(ConsoleMessages.WELCOME);
-        System.out.println(ConsoleMessages.HELP);
+        System.out.println(BotMessages.WELCOME);
+        System.out.println(BotMessages.CONSOLE_HELP);
 
         while (true) {
 
@@ -42,70 +46,109 @@ public class Console {
                 return;
             }
 
-            String command = scanner.nextLine().trim().toLowerCase(Locale.ROOT);  //save and normalize user's input
+            String command = scanner.nextLine()
+                    .trim()
+                    .toLowerCase(Locale.ROOT);
 
             try {
                 switch (command) {
+
                     case "/help" -> {
-                        System.out.println(ConsoleMessages.HELP);
+                        System.out.println(BotMessages.CONSOLE_HELP);
+
                         if (dialogue.isActive()) {
-                            System.out.println("Нажмите /continue для возвращения к карточке.");
+                            System.out.println(
+                                    BotMessages.CONSOLE_CONTINUE_HINT
+                            );
                         }
                     }
 
                     case "/continue" -> {
                         if (dialogue.isActive()) {
-                            // Консоль не хранит состояние, она просто запрашивает у диалога текущую карточку
-                            Card card = dialogue.getCurrentCard().orElseThrow(IllegalStateException::new);
 
-                            if (dialogue.getCurrentState() == Dialogue.DialogueState.WAITING_FOR_FLIP) {
+                            // Консоль не хранит состояние тренировки.
+                            // Она запрашивает у Dialogue текущую карточку.
+
+                            Card card = dialogue.getCurrentCard()
+                                    .orElseThrow(IllegalStateException::new);
+
+                            if (dialogue.getCurrentState()
+                                    == Dialogue.DialogueState.WAITING_FOR_FLIP) {
+
                                 showCard(card);
+
                             } else {
-                                System.out.println("Слово: " + card.getFront());
-                                System.out.println("Перевод: " + card.getBack());
-                                System.out.println(ConsoleMessages.GRADE_OPTIONS);
+                                System.out.println(
+                                        BotMessages.CONSOLE_CARD_WITH_ANSWER
+                                                .formatted(
+                                                        card.getFront(),
+                                                        card.getBack()
+                                                )
+                                );
+
+                                System.out.println(BotMessages.GRADE_OPTIONS);
                             }
+
                         } else {
-                            System.out.println(ConsoleMessages.INVALID_ACTION);
+                            System.out.println(BotMessages.INVALID_ACTION);
                         }
                     }
 
                     case "/start" -> {
                         Optional<Card> firstCard = dialogue.start();
+
                         if (firstCard.isPresent()) {
                             showCard(firstCard.get());
                         } else {
-                            System.out.println(ConsoleMessages.NO_CARDS);
+                            System.out.println(BotMessages.NO_CARDS);
                         }
                     }
 
                     case "" -> {
-                        if (dialogue.getCurrentState() == Dialogue.DialogueState.WAITING_FOR_FLIP) {
+                        if (dialogue.getCurrentState()
+                                == Dialogue.DialogueState.WAITING_FOR_FLIP) {
+
                             String answer = dialogue.flipCard();
-                            System.out.println("Перевод: " + answer);
-                            System.out.println(ConsoleMessages.GRADE_OPTIONS);
-                        } else if (dialogue.getCurrentState() == Dialogue.DialogueState.WAITING_FOR_GRADE) {
-                            System.out.println(ConsoleMessages.GRADE_OPTIONS);
+
+                            System.out.println(
+                                    BotMessages.CONSOLE_ANSWER.formatted(answer)
+                            );
+
+                            System.out.println(BotMessages.GRADE_OPTIONS);
+
+                        } else if (dialogue.getCurrentState()
+                                == Dialogue.DialogueState.WAITING_FOR_GRADE) {
+
+                            System.out.println(BotMessages.GRADE_OPTIONS);
+
                         } else {
-                            System.out.println(ConsoleMessages.INVALID_ACTION);
+                            System.out.println(BotMessages.INVALID_ACTION);
                         }
                     }
 
+                    case "1", "again" ->
+                            showNextCard(dialogue.processGrade(AGAIN));
 
-                    case "1", "again" -> showNextCard(dialogue.processGrade(AGAIN));
-                    case "2", "hard" -> showNextCard(dialogue.processGrade(HARD));
-                    case "3", "good" -> showNextCard(dialogue.processGrade(GOOD));
-                    case "4", "easy" -> showNextCard(dialogue.processGrade(EASY));
+                    case "2", "hard" ->
+                            showNextCard(dialogue.processGrade(HARD));
+
+                    case "3", "good" ->
+                            showNextCard(dialogue.processGrade(GOOD));
+
+                    case "4", "easy" ->
+                            showNextCard(dialogue.processGrade(EASY));
 
                     case "/exit" -> {
-                        System.out.println(ConsoleMessages.GOODBYE);
+                        System.out.println(BotMessages.GOODBYE);
                         return;
                     }
 
-                    default -> System.out.println(ConsoleMessages.UNKNOWN_COMMAND);
+                    default ->
+                            System.out.println(BotMessages.UNKNOWN_COMMAND);
                 }
+
             } catch (IllegalStateException exception) {
-                System.out.println(ConsoleMessages.INVALID_ACTION);
+                System.out.println(BotMessages.INVALID_ACTION);
             }
         }
     }
