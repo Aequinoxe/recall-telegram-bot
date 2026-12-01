@@ -38,16 +38,9 @@ public class RecallBotApplication {
         ReviewRepository reviewRepository =
                 new InMemoryReviewRepository();
 
-        //заглушка
-        SpacedRepetitionAlgorithm algorithm = (card, grade, now) -> {
-            if (grade == Review.ReviewResult.AGAIN) {
-                // Если не вспомнил — оставляем карточку
-                card.setNextReviewAt(now);
-            } else {
-                // Если вспомнил  — откладываем
-                card.setNextReviewAt(now.plus(Duration.ofDays(1)));
-            }
-        };
+        //под 3
+        SpacedRepetitionService repetitionService = new SpacedRepetitionService();
+        SpacedRepetitionAlgorithm algorithm = repetitionService::processReview;
 
         IdGenerator idGenerator = new IdGenerator();
 
