@@ -45,7 +45,7 @@ public class ManagerDialogue {
     }
 
     public String handleMessage(Long chatId, String text) {
-
+        //приводим текст к одному виду
         String command = text.trim().toLowerCase(Locale.ROOT);
 
         // Приветствие и справка.
@@ -149,7 +149,6 @@ public class ManagerDialogue {
 
                 if (dialogue.getCurrentState()
                         == Dialogue.DialogueState.WAITING_FOR_FLIP) {
-
                     return formatCardPrompt(card);
 
                 } else {

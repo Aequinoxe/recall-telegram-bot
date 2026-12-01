@@ -21,6 +21,7 @@ public class TelegramBot extends TelegramLongPollingBot {
         return botUsername;
     }
 
+    //фильтр обнов
     @Override
     public void onUpdateReceived(Update update) {
         if (update.hasMessage() && update.getMessage().hasText()) {
@@ -39,13 +40,13 @@ public class TelegramBot extends TelegramLongPollingBot {
             return;
         }
         SendMessage message = new SendMessage();
-        message.setChatId(chatId.toString());
-        message.setText(text);
+        message.setChatId(chatId.toString()); //кому отправить
+        message.setText(text); //что отправить
 
         try {
             execute(message);
         } catch (TelegramApiException e) {
-            e.printStackTrace();
+            e.printStackTrace(); //отчет об ошибке
         }
     }
 }
