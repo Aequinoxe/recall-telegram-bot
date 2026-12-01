@@ -1,46 +1,72 @@
 package bot.domain;
 
+import java.time.Duration;
 import java.time.Instant;
 
 public class Card {
+
     private final long id;
     private long deckId;
 
     private String front;
     private String back;
 
-    // The time when the card is scheduled for its next review.
+    // Time of the next scheduled review. Used for all modes.
     private Instant nextReviewAt;
 
-    // The current interval between card reviews.
-    private int intervalDays;
+    // Current long-term interval, measured in days.
+    private int intervalDays = 0;
 
-    // The number of times the card has been reviewed.
-    private int repetitions;
+    // Number of successful repetitions since the last failure.
+    private int repetitions = 0;
+
+    // Multiplier used to calculate future review intervals.
+    private double easeFactor = 2.5;
+
+    // Current position in the short learning steps.
+    private LearningStep learningStep = LearningStep.FIRST;
+
+    public enum LearningStep {
+        FIRST(Duration.ofMinutes(5)),  // Also used as a default step
+        SECOND(Duration.ofMinutes(10));
+
+        private final Duration duration;
+
+        LearningStep(Duration duration) {
+            this.duration = duration;
+        }
+
+        public Duration getDuration() {
+            return duration;
+        }
+    }
 
     public enum CardState {
         NEW,
         LEARNING,
         REVIEW,
-        RELEARNING
+        RELEARNING  //используется лишь в качестве маркера состояния (currently). Логика обработки повторяет LEARNING.
     }
 
-    private CardState state;
+    private CardState state = CardState.NEW;
 
     public Card(long id, long deckId, String front, String back) {
-        //card cannot be empty
         if (front == null || front.isBlank()) {
-            throw new IllegalArgumentException("Front text cannot be empty");
+            throw new IllegalArgumentException(
+                    "Front text cannot be empty"
+            );
         }
+
         if (back == null || back.isBlank()) {
-            throw new IllegalArgumentException("Back text cannot be empty");
+            throw new IllegalArgumentException(
+                    "Back text cannot be empty"
+            );
         }
 
         this.id = id;
         this.deckId = deckId;
         this.front = front;
         this.back = back;
-        this.state = CardState.NEW;
     }
 
     public long getId() {
@@ -71,6 +97,14 @@ public class Card {
         return repetitions;
     }
 
+    public double getEaseFactor() {
+        return easeFactor;
+    }
+
+    public LearningStep getLearningStep() {
+        return learningStep;
+    }
+
     public CardState getCardState() {
         return state;
     }
@@ -97,6 +131,26 @@ public class Card {
 
     public void setRepetitions(int repetitions) {
         this.repetitions = repetitions;
+    }
+
+    public void setEaseFactor(double easeFactor) {
+        if (!Double.isFinite(easeFactor) || easeFactor < 1.3) {
+            throw new IllegalArgumentException(
+                    "Ease factor cannot be less than 1.3"
+            );
+        }
+
+        this.easeFactor = easeFactor;
+    }
+
+    public void setLearningStep(LearningStep learningStep) {
+        if (learningStep == null) {
+            throw new IllegalArgumentException(
+                    "Learning step cannot be null"
+            );
+        }
+
+        this.learningStep = learningStep;
     }
 
     public void setCardState(CardState cardState) {
