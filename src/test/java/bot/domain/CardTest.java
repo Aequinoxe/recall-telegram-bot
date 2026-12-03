@@ -2,68 +2,123 @@ package bot.domain;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+
 import static org.junit.jupiter.api.Assertions.*;
 
-
 class CardTest {
+
     @Test
-    @DisplayName("Should successfully create a card and verify its fields via getters")
-    void checkCardCreation()
-    {
-        long id = 1;
-        long deckId = 5;
+    @DisplayName("Should successfully create a card and preserve its fields")
+    void shouldCreateCard() {
+        long id = 1L;
+        long deckId = 5L;
         String front = "Apple";
-        String back= "Яблоко";
+        String back = "Яблоко";
 
-        Card myCard = new Card(id, deckId, front, back);
+        Card card = new Card(id, deckId, front, back);
 
-     //переписать после доп ген id
-
-        //assertEquals(id, myCard.getId(), "Card id does not match");
-        //assertEquals(deckId, myCard.getId(), "Deck id does not match");
-        assertEquals(front, myCard.getFront(), "Front side text does not match");
-        assertEquals(back, myCard.getBack(), "Back side text does not match");
+        assertEquals(id, card.getId());
+        assertEquals(deckId, card.getDeckId());
+        assertEquals(front, card.getFront());
+        assertEquals(back, card.getBack());
     }
 
     @Test
-    @DisplayName("Should automatically set the initial state to NEW upon creation")
-    void checkDefaultCardState() {
-        Card myCard = new Card(1, 5, "Apple", "Яблоко");
+    @DisplayName("Should automatically set the initial state to NEW")
+    void shouldInitializeDefaultCardState() {
+        Card card = new Card(1L, 5L, "Apple", "Яблоко");
 
-        assertEquals(Card.CardState.NEW, myCard.getCardState(), "Initial card state must be NEW");
+        assertEquals(Card.CardState.NEW, card.getCardState());
     }
 
     @Test
-    @DisplayName("Should generate unique IDs for two different cards")
-    void checkUniqueIdsForMultipleCards() {
-
-        //посмотреть, как допишем генерацию id и поменять
-        Card firstCard = new Card(1L, 5L,"Apple", "Яблоко");
+    @DisplayName("Should preserve provided IDs for different cards")
+    void shouldPreserveProvidedIds() {
+        Card firstCard = new Card(1L, 5L, "Apple", "Яблоко");
         Card secondCard = new Card(2L, 5L, "Banana", "Банан");
 
-        assertNotEquals(firstCard.getId(), secondCard.getId(), "Each card must have a unique auto-generated ID");
+        assertEquals(1L, firstCard.getId());
+        assertEquals(2L, secondCard.getId());
+        assertNotEquals(firstCard.getId(), secondCard.getId());
     }
 
     @Test
     @DisplayName("Should throw IllegalArgumentException when front text is empty or blank")
-    void shouldThrowExceptionWhenFrontIsEmpty() {
+    void shouldRejectInvalidFrontText() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Card(1L, 10L, "", "Яблоко")
+        );
 
-        assertThrows(IllegalArgumentException.class, () -> {
-            new Card(1L, 10L, "", "Яблоко"); // Empty string
-        }, "Should fail because front text is an empty string");
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Card(1L, 10L, "   ", "Яблоко")
+        );
 
-        assertThrows(IllegalArgumentException.class, () -> {
-            new Card(1L, 10L, "   ", "Яблоко"); // Only spaces
-        }, "Should fail because front text contains only spaces");
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Card(1L, 10L, null, "Яблоко")
+        );
     }
 
     @Test
-    @DisplayName("Should throw IllegalArgumentException when back text is null")
-    void shouldThrowExceptionWhenBackIsNull() {
+    @DisplayName("Should throw IllegalArgumentException when back text is empty or blank")
+    void shouldRejectInvalidBackText() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Card(1L, 10L, "Apple", "")
+        );
 
-        assertThrows(IllegalArgumentException.class, () -> {
-            new Card(1L, 10L, "Apple", null); // Null value
-        }, "Should fail because back text is null");
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Card(1L, 10L, "Apple", "   ")
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Card(1L, 10L, "Apple", null)
+        );
     }
 
+    @Test
+    @DisplayName("Should initialize spaced repetition fields")
+    void shouldInitializeSpacedRepetitionFields() {
+        Card card = new Card(1L, 10L, "Apple", "Яблоко");
+
+        assertEquals(0, card.getIntervalDays());
+        assertEquals(0, card.getRepetitions());
+        assertEquals(2.5, card.getEaseFactor(), 0.0001);
+        assertEquals(
+                Card.LearningStep.FIRST,
+                card.getLearningStep()
+        );
+        assertNull(card.getNextReviewAt());
+    }
+
+    @Test
+    @DisplayName("Should define correct durations for learning steps")
+    void shouldHaveCorrectLearningStepDurations() {
+        assertEquals(
+                Duration.ofMinutes(5),
+                Card.LearningStep.FIRST.getDuration()
+        );
+
+        assertEquals(
+                Duration.ofMinutes(10),
+                Card.LearningStep.SECOND.getDuration()
+        );
+    }
+
+    @Test
+    @DisplayName("Should not allow null learning step")
+    void shouldRejectNullLearningStep() {
+        Card card = new Card(1L, 10L, "Apple", "Яблоко");
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> card.setLearningStep(null)
+        );
+    }
 }
