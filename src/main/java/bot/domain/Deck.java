@@ -1,17 +1,19 @@
 package bot.domain;
 
-public class Deck {
-    private final long id;
-    private String name;
-    private final long userId;
+import java.util.UUID;
 
-    public Deck(long id, String name, long userId) {
+public class Deck {
+    private final UUID id;
+    private String name;
+    private final UUID userId;
+
+    public Deck(UUID id, String name, UUID userId) {
         this.id = id;
         this.name = name;
         this.userId = userId;
     }
 
-    public long getId() {
+    public UUID getId() {
         return id;
     }
 
@@ -19,7 +21,7 @@ public class Deck {
         return name;
     }
 
-    public long getUserId() {
+    public UUID getUserId() {
         return userId;
     }
 

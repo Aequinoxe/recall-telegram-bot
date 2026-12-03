@@ -1,9 +1,11 @@
+
 package bot.domain;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -13,9 +15,11 @@ class UserTest {
     @DisplayName("Should successfully create a user and initialize default values")
     void shouldCreateUserWithDefaultValues() {
 
-        User user = new User(1L, "Alexander");
+        UUID id = UUID.randomUUID();
 
-        assertEquals(1L, user.getId());
+        User user = new User(id, "Alexander");
+
+        assertEquals(id, user.getId());
         assertEquals("Alexander", user.getName());
 
         assertNull(user.getLastReviewAt());
@@ -27,7 +31,7 @@ class UserTest {
     @DisplayName("Should successfully change user name")
     void shouldChangeName() {
 
-        User user = new User(1L, "Alexander");
+        User user = new User(UUID.randomUUID(), "Alexander");
 
         user.setName("Alex");
 
@@ -38,7 +42,7 @@ class UserTest {
     @DisplayName("Should successfully change last review date")
     void shouldChangeLastReviewAt() {
 
-        User user = new User(1L, "Alexander");
+        User user = new User(UUID.randomUUID(), "Alexander");
 
         Instant reviewDate = Instant.parse("2026-11-29T12:00:00Z");
 
@@ -51,7 +55,7 @@ class UserTest {
     @DisplayName("Should successfully change streak days")
     void shouldChangeStreakDays() {
 
-        User user = new User(1L, "Alexander");
+        User user = new User(UUID.randomUUID(), "Alexander");
 
         user.setStreakDays(7);
 
@@ -62,7 +66,7 @@ class UserTest {
     @DisplayName("Should successfully enable and disable notifications")
     void shouldChangeNotificationsEnabled() {
 
-        User user = new User(1L, "Alexander");
+        User user = new User(UUID.randomUUID(), "Alexander");
 
         assertTrue(user.isNotificationsEnabled());
 
@@ -79,13 +83,15 @@ class UserTest {
     @DisplayName("Changing user properties should not affect user ID")
     void shouldPreserveIdWhenChangingProperties() {
 
-        User user = new User(1L, "Alexander");
+        UUID id = UUID.randomUUID();
+
+        User user = new User(id, "Alexander");
 
         user.setName("Alex");
         user.setLastReviewAt(Instant.now());
         user.setStreakDays(5);
         user.setNotificationsEnabled(false);
 
-        assertEquals(1L, user.getId());
+        assertEquals(id, user.getId());
     }
 }

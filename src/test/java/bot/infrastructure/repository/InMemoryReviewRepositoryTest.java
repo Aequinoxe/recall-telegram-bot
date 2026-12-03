@@ -1,3 +1,4 @@
+
 package bot.infrastructure.repository;
 
 import bot.domain.Review;
@@ -5,6 +6,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -14,7 +16,10 @@ public class InMemoryReviewRepositoryTest {
     @DisplayName("Should successfully create an empty repository")
     void shouldCreateRepository() {
 
-        assertDoesNotThrow(InMemoryReviewRepository::new);
+        InMemoryReviewRepository repository =
+                new InMemoryReviewRepository();
+
+        assertNotNull(repository);
     }
 
     @Test
@@ -25,13 +30,13 @@ public class InMemoryReviewRepositoryTest {
                 new InMemoryReviewRepository();
 
         Review review = new Review(
-                1L,
-                10L,
+                UUID.randomUUID(),
+                UUID.randomUUID(),
                 Review.ReviewResult.GOOD,
                 Instant.now()
         );
 
-        assertDoesNotThrow(() -> repository.save(review));
+        repository.save(review);
     }
 
     @Test
@@ -42,16 +47,20 @@ public class InMemoryReviewRepositoryTest {
                 new InMemoryReviewRepository();
 
         Review firstReview = new Review(
-                1L, 10L, Review.ReviewResult.AGAIN, Instant.now()
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                Review.ReviewResult.AGAIN,
+                Instant.now()
         );
 
         Review secondReview = new Review(
-                2L, 20L, Review.ReviewResult.EASY, Instant.now()
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                Review.ReviewResult.EASY,
+                Instant.now()
         );
 
-        assertDoesNotThrow(() -> {
-            repository.save(firstReview);
-            repository.save(secondReview);
-        });
+        repository.save(firstReview);
+        repository.save(secondReview);
     }
 }

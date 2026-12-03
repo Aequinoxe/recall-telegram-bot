@@ -2,11 +2,11 @@ package bot.domain;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 
 public class Card {
-
-    private final long id;
-    private long deckId;
+    private final UUID id;
+    private final UUID deckId;
 
     private String front;
     private String back;
@@ -50,17 +50,20 @@ public class Card {
 
     private CardState state = CardState.NEW;
 
-    public Card(long id, long deckId, String front, String back) {
+    public Card(UUID id, UUID deckId, String front, String back) {
+        if (id == null) {
+            throw new IllegalArgumentException("ID карточки не может быть null");
+        }
+        if (deckId == null) {
+            throw new IllegalArgumentException("ID колоды не может быть null");
+        }
+        //card cannot be empty
         if (front == null || front.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Front text cannot be empty"
-            );
+            throw new IllegalArgumentException("Лицевая сторона карточки не может быть пустой");
         }
 
         if (back == null || back.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Back text cannot be empty"
-            );
+            throw new IllegalArgumentException("Обратная сторона карточки не может быть пустой");
         }
 
         this.id = id;
@@ -69,11 +72,11 @@ public class Card {
         this.back = back;
     }
 
-    public long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public long getDeckId() {
+    public UUID getDeckId() {
         return deckId;
     }
 
@@ -109,15 +112,17 @@ public class Card {
         return state;
     }
 
-    public void setDeckId(long deckId) {
-        this.deckId = deckId;
-    }
-
     public void setFront(String front) {
+        if (front == null || front.isBlank()) {
+            throw new IllegalArgumentException("Лицевая сторона карточки не может быть пустой");
+        }
         this.front = front;
     }
 
     public void setBack(String back) {
+        if (back == null || back.isBlank()) {
+            throw new IllegalArgumentException("Обратная сторона карточки не может быть пустой");
+        }
         this.back = back;
     }
 

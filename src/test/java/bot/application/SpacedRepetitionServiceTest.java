@@ -8,17 +8,25 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class SpacedRepetitionServiceTest {
 
-    private final SpacedRepetitionService service = new SpacedRepetitionService();
+    private final SpacedRepetitionService service =
+            new SpacedRepetitionService();
 
-    private final Instant reviewTime = Instant.parse("2026-12-01T10:00:00Z");
+    private final Instant reviewTime =
+            Instant.parse("2026-12-01T10:00:00Z");
 
     private Card createCard() {
-        return new Card(1L, 1L, "apple", "яблоко");
+        return new Card(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "apple",
+                "яблоко"
+        );
     }
 
     private Card createReviewCard(int intervalDays) {

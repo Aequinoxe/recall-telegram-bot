@@ -1,3 +1,4 @@
+
 package bot.infrastructure.repository;
 
 import bot.domain.Card;
@@ -6,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -15,14 +17,25 @@ class InMemoryCardRepositoryTest {
     @DisplayName("Should return only cards belonging to the requested deck")
     void shouldFindCardsByDeckId() {
 
-        Card apple = new Card(1L, 10L, "apple", "яблоко");
-        Card book = new Card(2L, 20L, "book", "книга");
-        Card house = new Card(3L, 10L, "house", "дом");
+        UUID firstDeckId = UUID.randomUUID();
+        UUID secondDeckId = UUID.randomUUID();
+
+        Card apple = new Card(
+                UUID.randomUUID(), firstDeckId, "apple", "яблоко"
+        );
+
+        Card book = new Card(
+                UUID.randomUUID(), secondDeckId, "book", "книга"
+        );
+
+        Card house = new Card(
+                UUID.randomUUID(), firstDeckId, "house", "дом"
+        );
 
         InMemoryCardRepository repository =
                 new InMemoryCardRepository(List.of(apple, book, house));
 
-        List<Card> result = repository.findByDeckId(10L);
+        List<Card> result = repository.findByDeckId(firstDeckId);
 
         assertEquals(2, result.size());
         assertSame(apple, result.get(0));
@@ -33,12 +46,17 @@ class InMemoryCardRepositoryTest {
     @DisplayName("Should return an empty list when no cards belong to the requested deck")
     void shouldReturnEmptyListWhenDeckHasNoCards() {
 
-        InMemoryCardRepository repository =
-                new InMemoryCardRepository(List.of(
-                        new Card(1L, 10L, "apple", "яблоко")
-                ));
+        UUID deckId = UUID.randomUUID();
+        UUID anotherDeckId = UUID.randomUUID();
 
-        List<Card> result = repository.findByDeckId(20L);
+        Card apple = new Card(
+                UUID.randomUUID(), deckId, "apple", "яблоко"
+        );
+
+        InMemoryCardRepository repository =
+                new InMemoryCardRepository(List.of(apple));
+
+        List<Card> result = repository.findByDeckId(anotherDeckId);
 
         assertTrue(result.isEmpty());
     }
@@ -47,10 +65,12 @@ class InMemoryCardRepositoryTest {
     @DisplayName("Should return an empty list when repository contains no cards")
     void shouldReturnEmptyListWhenRepositoryIsEmpty() {
 
+        UUID deckId = UUID.randomUUID();
+
         InMemoryCardRepository repository =
                 new InMemoryCardRepository(List.of());
 
-        List<Card> result = repository.findByDeckId(10L);
+        List<Card> result = repository.findByDeckId(deckId);
 
         assertTrue(result.isEmpty());
     }
@@ -59,9 +79,14 @@ class InMemoryCardRepositoryTest {
     @DisplayName("Should not be affected by changes to the original input list")
     void shouldCopyInputList() {
 
+        UUID deckId = UUID.randomUUID();
+
         List<Card> cards = new ArrayList<>();
 
-        Card apple = new Card(1L, 10L, "apple", "яблоко");
+        Card apple = new Card(
+                UUID.randomUUID(), deckId, "apple", "яблоко"
+        );
+
         cards.add(apple);
 
         InMemoryCardRepository repository =
@@ -69,7 +94,7 @@ class InMemoryCardRepositoryTest {
 
         cards.clear();
 
-        List<Card> result = repository.findByDeckId(10L);
+        List<Card> result = repository.findByDeckId(deckId);
 
         assertEquals(1, result.size());
         assertSame(apple, result.get(0));
@@ -79,16 +104,20 @@ class InMemoryCardRepositoryTest {
     @DisplayName("Should not be affected by changes to the returned list")
     void shouldReturnIndependentList() {
 
-        Card apple = new Card(1L, 10L, "apple", "яблоко");
+        UUID deckId = UUID.randomUUID();
+
+        Card apple = new Card(
+                UUID.randomUUID(), deckId, "apple", "яблоко"
+        );
 
         InMemoryCardRepository repository =
                 new InMemoryCardRepository(List.of(apple));
 
-        List<Card> firstResult = repository.findByDeckId(10L);
+        List<Card> firstResult = repository.findByDeckId(deckId);
 
         firstResult.clear();
 
-        List<Card> secondResult = repository.findByDeckId(10L);
+        List<Card> secondResult = repository.findByDeckId(deckId);
 
         assertEquals(1, secondResult.size());
         assertSame(apple, secondResult.get(0));
