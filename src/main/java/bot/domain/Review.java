@@ -1,3 +1,4 @@
+
 package bot.domain;
 
 import java.time.Instant;
@@ -5,6 +6,7 @@ import java.util.UUID;
 
 // Immutable class
 public class Review {
+
     private final UUID id;
     private final UUID cardId;
     private final ReviewResult result;
@@ -14,10 +16,31 @@ public class Review {
         AGAIN,
         HARD,
         GOOD,
-        EASY,
+        EASY
     }
 
-    public Review(UUID id, UUID cardId, ReviewResult result, Instant reviewedAt) {
+    public Review(
+            UUID id,
+            UUID cardId,
+            ReviewResult result,
+            Instant reviewedAt
+    ) {
+        if (id == null) {
+            throw new IllegalArgumentException("Review ID cannot be null");
+        }
+
+        if (cardId == null) {
+            throw new IllegalArgumentException("Card ID cannot be null");
+        }
+
+        if (result == null) {
+            throw new IllegalArgumentException("Review result cannot be null");
+        }
+
+        if (reviewedAt == null) {
+            throw new IllegalArgumentException("Review time cannot be null");
+        }
+
         this.id = id;
         this.cardId = cardId;
         this.result = result;

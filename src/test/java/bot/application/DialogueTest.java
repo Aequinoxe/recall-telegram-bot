@@ -1,3 +1,4 @@
+
 package bot.application;
 
 import bot.application.repository.ReviewRepository;
@@ -12,11 +13,13 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class DialogueTest {
+
+    private final UUID deckId = UUID.randomUUID();
 
     private static class RecordingReviewRepository
             implements ReviewRepository {
@@ -31,9 +34,9 @@ class DialogueTest {
 
     private List<Card> createCards() {
         return List.of(
-                new Card(1L, 1L, "apple", "яблоко"),
-                new Card(2L, 1L, "book", "книга"),
-                new Card(3L, 1L, "house", "дом")
+                new Card(UUID.randomUUID(), deckId, "apple", "яблоко"),
+                new Card(UUID.randomUUID(), deckId, "book", "книга"),
+                new Card(UUID.randomUUID(), deckId, "house", "дом")
         );
     }
 
@@ -41,18 +44,22 @@ class DialogueTest {
             List<Card> cards,
             RecordingReviewRepository reviewRepository
     ) {
-        Deck deck = new Deck(1L, "English", 1L);
+        Deck deck = new Deck(
+                deckId,
+                "English",
+                UUID.randomUUID()
+        );
 
         InMemoryCardRepository cardRepository =
                 new InMemoryCardRepository(cards);
 
-        AtomicLong idGenerator = new AtomicLong(1);
+        IdGenerator idGenerator = new IdGenerator();
 
         return new Dialogue(
                 deck,
                 cardRepository,
                 reviewRepository,
-                idGenerator::getAndIncrement
+                idGenerator::generate
         );
     }
 
@@ -83,8 +90,11 @@ class DialogueTest {
 
         Card firstCard = dialogue.start().orElseThrow();
 
-        assertEquals(1L, firstCard.getId());
-        assertEquals(1L, dialogue.getCurrentCard().orElseThrow().getId());
+        assertEquals(cards.get(0).getId(), firstCard.getId());
+        assertEquals(
+                cards.get(0).getId(),
+                dialogue.getCurrentCard().orElseThrow().getId()
+        );
 
         assertEquals(
                 Dialogue.DialogueState.WAITING_FOR_FLIP,
@@ -161,6 +171,7 @@ class DialogueTest {
         );
 
         assertTrue(dialogue.isActive());
+
         assertEquals(
                 "apple",
                 dialogue.getCurrentCard().orElseThrow().getFront()
@@ -226,10 +237,10 @@ class DialogueTest {
     @Test
     void shouldProcessAllGradesAndFinishDialogue() {
         List<Card> cards = List.of(
-                new Card(101L, 1L, "apple", "яблоко"),
-                new Card(202L, 1L, "book", "книга"),
-                new Card(303L, 1L, "house", "дом"),
-                new Card(404L, 1L, "water", "вода")
+                new Card(UUID.randomUUID(), deckId, "apple", "яблоко"),
+                new Card(UUID.randomUUID(), deckId, "book", "книга"),
+                new Card(UUID.randomUUID(), deckId, "house", "дом"),
+                new Card(UUID.randomUUID(), deckId, "water", "вода")
         );
 
         List<Review.ReviewResult> grades = List.of(
@@ -244,10 +255,17 @@ class DialogueTest {
 
         Dialogue dialogue = createDialogue(cards, repository);
 
-        assertEquals(101L, dialogue.start().orElseThrow().getId());
+        assertEquals(
+                cards.get(0).getId(),
+                dialogue.start().orElseThrow().getId()
+        );
 
         for (int i = 0; i < grades.size(); i++) {
-            assertEquals(cards.get(i).getBack(), dialogue.flipCard());
+
+            assertEquals(
+                    cards.get(i).getBack(),
+                    dialogue.flipCard()
+            );
 
             Instant beforeReview = Instant.now();
 
@@ -260,7 +278,7 @@ class DialogueTest {
 
             Review savedReview = repository.savedReviews.get(i);
 
-            assertEquals(i + 1, savedReview.getId());
+            assertNotNull(savedReview.getId());
             assertEquals(cards.get(i).getId(), savedReview.getCardId());
             assertEquals(grades.get(i), savedReview.getResult());
 
@@ -270,6 +288,7 @@ class DialogueTest {
 
             if (i < grades.size() - 1) {
                 assertTrue(nextCard.isPresent());
+
                 assertEquals(
                         cards.get(i + 1).getId(),
                         nextCard.orElseThrow().getId()

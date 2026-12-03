@@ -1,3 +1,4 @@
+
 package bot.presentation.telegram;
 
 import bot.application.IdGenerator;
@@ -11,14 +12,21 @@ import bot.presentation.BotMessages;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ManagerDialogueTest {
 
+    private final UUID deckId = UUID.randomUUID();
+
     private ManagerDialogue createManager(List<Card> cards) {
 
-        Deck deck = new Deck(1L, "English", 1L);
+        Deck deck = new Deck(
+                deckId,
+                "English",
+                UUID.randomUUID()
+        );
 
         InMemoryCardRepository cardRepository =
                 new InMemoryCardRepository(cards);
@@ -32,14 +40,14 @@ class ManagerDialogueTest {
                 deck,
                 cardRepository,
                 reviewRepository,
-                idGenerator::getNextId
+                idGenerator::generate
         );
     }
 
     private List<Card> createCards() {
         return List.of(
-                new Card(1L, 1L, "apple", "яблоко"),
-                new Card(2L, 1L, "book", "книга")
+                new Card(UUID.randomUUID(), deckId, "apple", "яблоко"),
+                new Card(UUID.randomUUID(), deckId, "book", "книга")
         );
     }
 
@@ -285,7 +293,12 @@ class ManagerDialogueTest {
     @Test
     void shouldAllowNewTrainingAfterFinishingPreviousOne() {
         List<Card> cards = List.of(
-                new Card(1L, 1L, "apple", "яблоко")
+                new Card(
+                        UUID.randomUUID(),
+                        deckId,
+                        "apple",
+                        "яблоко"
+                )
         );
 
         ManagerDialogue manager = createManager(cards);

@@ -8,9 +8,10 @@ import bot.infrastructure.repository.InMemoryCardRepository;
 import bot.infrastructure.repository.InMemoryReviewRepository;
 import bot.presentation.console.Console;
 import bot.presentation.telegram.ManagerDialogue;
+import bot.presentation.telegram.TelegramBot;
+
 import org.telegram.telegrambots.meta.TelegramBotsApi;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
-import bot.presentation.telegram.TelegramBot;
 import org.telegram.telegrambots.updatesreceivers.DefaultBotSession;
 
 import java.util.List;
@@ -22,10 +23,14 @@ public class RecallBotApplication {
     }
 
     public static void main(String[] args) {
+
         IdGenerator idGenerator = new IdGenerator();
+
         UUID deckId = idGenerator.generate();
         UUID userId = idGenerator.generate();
+
         Deck deck = new Deck(deckId, "English", userId);
+
         List<Card> cards = List.of(
                 new Card(idGenerator.generate(), deckId, "apple", "яблоко"),
                 new Card(idGenerator.generate(), deckId, "book", "книга"),
@@ -33,36 +38,63 @@ public class RecallBotApplication {
                 new Card(idGenerator.generate(), deckId, "equation", "уравнение")
         );
 
-        CardRepository cardRepository = new InMemoryCardRepository(cards);
-        ReviewRepository reviewRepository = new InMemoryReviewRepository();
-        Dialogue dialogue = new Dialogue(
-                deck,
-                cardRepository,
-                reviewRepository,
-                idGenerator::generate
-        );
+        CardRepository cardRepository =
+                new InMemoryCardRepository(cards);
+
+        ReviewRepository reviewRepository =
+                new InMemoryReviewRepository();
+
+        // Запуск консольной версии
+        if (args.length > 0 && args[0].equalsIgnoreCase("console")) {
+
+            Dialogue dialogue = new Dialogue(
+                    deck,
+                    cardRepository,
+                    reviewRepository,
+                    idGenerator::generate
+            );
 
             Console console = new Console(dialogue);
             console.run();
+
         } else {
+
+            // Запуск Telegram-версии
             ManagerDialogue managerDialogue = new ManagerDialogue(
                     deck,
                     cardRepository,
                     reviewRepository,
-                    idGenerator::getNextId
+                    idGenerator::generate
             );
-            // потом задать тут токен
-            String botToken = System.getenv().getOrDefault("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE");
-            String botUsername = System.getenv().getOrDefault("BOT_USERNAME", "YOUR_BOT_USERNAME_HERE");
+
+            String botToken = System.getenv("BOT_TOKEN");
+            String botUsername = System.getenv("BOT_USERNAME");
+
+            if (botToken == null || botToken.isBlank()) {
+                throw new IllegalStateException("BOT_TOKEN is not set");
+            }
+
+            if (botUsername == null || botUsername.isBlank()) {
+                throw new IllegalStateException("BOT_USERNAME is not set");
+            }
 
             try {
                 TelegramBotsApi botsApi =
                         new TelegramBotsApi(DefaultBotSession.class);
-                botsApi.registerBot(new TelegramBot(botToken, botUsername, managerDialogue));
+
+                botsApi.registerBot(
+                        new TelegramBot(
+                                botToken,
+                                botUsername,
+                                managerDialogue
+                        )
+                );
+
                 System.out.println("Telegram-бот успешно запущен!");
+
             } catch (TelegramApiException e) {
                 e.printStackTrace();
             }
         }
-        }
+    }
 }

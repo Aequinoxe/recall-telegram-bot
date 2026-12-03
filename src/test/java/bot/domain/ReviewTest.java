@@ -1,9 +1,11 @@
+
 package bot.domain;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -13,8 +15,8 @@ class ReviewTest {
     @DisplayName("Should successfully create a review and return its fields")
     void shouldCreateReview() {
 
-        long id = 1L;
-        long cardId = 10L;
+        UUID id = UUID.randomUUID();
+        UUID cardId = UUID.randomUUID();
         Review.ReviewResult result = Review.ReviewResult.GOOD;
         Instant reviewedAt = Instant.parse("2026-11-29T12:00:00Z");
 
@@ -33,8 +35,8 @@ class ReviewTest {
         for (Review.ReviewResult result : Review.ReviewResult.values()) {
 
             Review review = new Review(
-                    1L,
-                    10L,
+                    UUID.randomUUID(),
+                    UUID.randomUUID(),
                     result,
                     Instant.now()
             );
@@ -50,12 +52,12 @@ class ReviewTest {
         Instant reviewedAt = Instant.parse("2026-05-15T10:30:45Z");
 
         Review review = new Review(
-                1L,
-                10L,
+                UUID.randomUUID(),
+                UUID.randomUUID(),
                 Review.ReviewResult.HARD,
                 reviewedAt
         );
 
-        assertSame(reviewedAt, review.getReviewedAt());
+        assertEquals(reviewedAt, review.getReviewedAt());
     }
 }

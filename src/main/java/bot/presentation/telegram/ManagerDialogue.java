@@ -1,3 +1,4 @@
+
 package bot.presentation.telegram;
 
 import bot.application.Dialogue;
@@ -12,27 +13,28 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 public class ManagerDialogue {
 
     private final Deck deck;
     private final CardRepository cardRepository;
     private final ReviewRepository reviewRepository;
-    private final LongSupplier reviewIdGenerator;
+    private final Supplier<UUID> reviewIdGenerator;
 
-    // Отдельная тренировка для каждого Telegram-чата.
+    // Separate training session for each Telegram chat.
     private final Map<Long, Dialogue> dialogues = new ConcurrentHashMap<>();
 
-    // Чаты, пользователи которых уже познакомились с ботом.
+    // Chats that have already started communicating with the bot.
     private final Set<Long> welcomedChats = ConcurrentHashMap.newKeySet();
 
     public ManagerDialogue(
             Deck deck,
             CardRepository cardRepository,
             ReviewRepository reviewRepository,
-            LongSupplier reviewIdGenerator
+            Supplier<UUID> reviewIdGenerator
     ) {
         this.deck = deck;
         this.cardRepository = cardRepository;
@@ -44,8 +46,8 @@ public class ManagerDialogue {
 
         String command = text.trim().toLowerCase(Locale.ROOT);
 
-        // Приветствие и справка.
-        // Тренировка здесь не начинается.
+        // Welcome and help.
+        // Training does not start here.
         if (command.equals("/start")) {
 
             welcomedChats.add(chatId);
@@ -55,7 +57,7 @@ public class ManagerDialogue {
                     + BotMessages.TELEGRAM_HELP;
         }
 
-        // Справка.
+        // Help.
         if (command.equals("/help")) {
 
             Dialogue current = dialogues.get(chatId);
@@ -68,17 +70,17 @@ public class ManagerDialogue {
             return BotMessages.TELEGRAM_HELP;
         }
 
-        // Начало тренировки.
+        // Start training.
         if (command.equals("/train")) {
 
-            // Сначала пользователь должен познакомиться с ботом.
+            // User must first start the bot.
             if (!welcomedChats.contains(chatId)) {
                 return BotMessages.TELEGRAM_START_REQUIRED;
             }
 
             Dialogue current = dialogues.get(chatId);
 
-            // Защита от случайного сброса активной тренировки.
+            // Prevent accidental reset of active training.
             if (current != null && current.isActive()) {
                 return BotMessages.TELEGRAM_ALREADY_ACTIVE;
             }
@@ -101,7 +103,7 @@ public class ManagerDialogue {
             }
         }
 
-        // Завершение тренировки.
+        // Finish training.
         if (command.equals("/exit")) {
 
             Dialogue removedDialogue = dialogues.remove(chatId);
@@ -117,7 +119,7 @@ public class ManagerDialogue {
             return BotMessages.TELEGRAM_NO_ACTIVE_TRAINING;
         }
 
-        // Получаем тренировку конкретного пользователя.
+        // Get the current training session.
         Dialogue dialogue = dialogues.get(chatId);
 
         if (dialogue == null) {
@@ -131,7 +133,7 @@ public class ManagerDialogue {
 
         try {
 
-            // Возвращение к текущей карточке.
+            // Return to the current card.
             if (command.equals("/continue")) {
 
                 if (!dialogue.isActive()) {
@@ -156,7 +158,7 @@ public class ManagerDialogue {
                 }
             }
 
-            // Открытие ответа.
+            // Reveal the answer.
             if (command.equals("/flip")) {
 
                 String answer = dialogue.flipCard();
@@ -164,8 +166,7 @@ public class ManagerDialogue {
                 return BotMessages.TELEGRAM_ANSWER.formatted(answer);
             }
 
-            // Преобразование пользовательской оценки
-            // в значение ReviewResult.
+            // Convert the user's grade into ReviewResult.
             Review.ReviewResult grade = switch (command) {
                 case "1", "again" -> Review.ReviewResult.AGAIN;
                 case "2", "hard" -> Review.ReviewResult.HARD;

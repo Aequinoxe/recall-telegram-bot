@@ -4,16 +4,52 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class CardTest {
 
+    private Card createCard() {
+        return new Card(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "Apple",
+                "Яблоко"
+        );
+    }
+
+    private void assertCardCreationFails(
+            UUID id,
+            UUID deckId,
+            String front,
+            String back
+    ) {
+        try {
+            new Card(id, deckId, front, back);
+        } catch (IllegalArgumentException expected) {
+            return;
+        }
+
+        fail("Expected IllegalArgumentException");
+    }
+
+    private void assertNullLearningStepRejected(Card card) {
+        try {
+            card.setLearningStep(null);
+        } catch (IllegalArgumentException expected) {
+            return;
+        }
+
+        fail("Expected IllegalArgumentException");
+    }
+
     @Test
     @DisplayName("Should successfully create a card and preserve its fields")
     void shouldCreateCard() {
-        long id = 1L;
-        long deckId = 5L;
+        UUID id = UUID.randomUUID();
+        UUID deckId = UUID.randomUUID();
+
         String front = "Apple";
         String back = "Яблоко";
 
@@ -28,7 +64,7 @@ class CardTest {
     @Test
     @DisplayName("Should automatically set the initial state to NEW")
     void shouldInitializeDefaultCardState() {
-        Card card = new Card(1L, 5L, "Apple", "Яблоко");
+        Card card = createCard();
 
         assertEquals(Card.CardState.NEW, card.getCardState());
     }
@@ -36,64 +72,119 @@ class CardTest {
     @Test
     @DisplayName("Should preserve provided IDs for different cards")
     void shouldPreserveProvidedIds() {
-        Card firstCard = new Card(1L, 5L, "Apple", "Яблоко");
-        Card secondCard = new Card(2L, 5L, "Banana", "Банан");
+        UUID deckId = UUID.randomUUID();
 
-        assertEquals(1L, firstCard.getId());
-        assertEquals(2L, secondCard.getId());
+        UUID firstId = UUID.randomUUID();
+        UUID secondId = UUID.randomUUID();
+
+        Card firstCard = new Card(
+                firstId,
+                deckId,
+                "Apple",
+                "Яблоко"
+        );
+
+        Card secondCard = new Card(
+                secondId,
+                deckId,
+                "Banana",
+                "Банан"
+        );
+
+        assertEquals(firstId, firstCard.getId());
+        assertEquals(secondId, secondCard.getId());
         assertNotEquals(firstCard.getId(), secondCard.getId());
+    }
+
+    @Test
+    @DisplayName("Should reject null IDs")
+    void shouldRejectNullIds() {
+        UUID id = UUID.randomUUID();
+        UUID deckId = UUID.randomUUID();
+
+        assertCardCreationFails(
+                null,
+                deckId,
+                "Apple",
+                "Яблоко"
+        );
+
+        assertCardCreationFails(
+                id,
+                null,
+                "Apple",
+                "Яблоко"
+        );
     }
 
     @Test
     @DisplayName("Should throw IllegalArgumentException when front text is empty or blank")
     void shouldRejectInvalidFrontText() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new Card(1L, 10L, "", "Яблоко")
+        UUID deckId = UUID.randomUUID();
+
+        assertCardCreationFails(
+                UUID.randomUUID(),
+                deckId,
+                "",
+                "Яблоко"
         );
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new Card(1L, 10L, "   ", "Яблоко")
+        assertCardCreationFails(
+                UUID.randomUUID(),
+                deckId,
+                "   ",
+                "Яблоко"
         );
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new Card(1L, 10L, null, "Яблоко")
+        assertCardCreationFails(
+                UUID.randomUUID(),
+                deckId,
+                null,
+                "Яблоко"
         );
     }
 
     @Test
     @DisplayName("Should throw IllegalArgumentException when back text is empty or blank")
     void shouldRejectInvalidBackText() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new Card(1L, 10L, "Apple", "")
+        UUID deckId = UUID.randomUUID();
+
+        assertCardCreationFails(
+                UUID.randomUUID(),
+                deckId,
+                "Apple",
+                ""
         );
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new Card(1L, 10L, "Apple", "   ")
+        assertCardCreationFails(
+                UUID.randomUUID(),
+                deckId,
+                "Apple",
+                "   "
         );
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new Card(1L, 10L, "Apple", null)
+        assertCardCreationFails(
+                UUID.randomUUID(),
+                deckId,
+                "Apple",
+                null
         );
     }
 
     @Test
     @DisplayName("Should initialize spaced repetition fields")
     void shouldInitializeSpacedRepetitionFields() {
-        Card card = new Card(1L, 10L, "Apple", "Яблоко");
+        Card card = createCard();
 
         assertEquals(0, card.getIntervalDays());
         assertEquals(0, card.getRepetitions());
         assertEquals(2.5, card.getEaseFactor(), 0.0001);
+
         assertEquals(
                 Card.LearningStep.FIRST,
                 card.getLearningStep()
         );
+
         assertNull(card.getNextReviewAt());
     }
 
@@ -114,11 +205,8 @@ class CardTest {
     @Test
     @DisplayName("Should not allow null learning step")
     void shouldRejectNullLearningStep() {
-        Card card = new Card(1L, 10L, "Apple", "Яблоко");
+        Card card = createCard();
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> card.setLearningStep(null)
-        );
+        assertNullLearningStepRejected(card);
     }
 }

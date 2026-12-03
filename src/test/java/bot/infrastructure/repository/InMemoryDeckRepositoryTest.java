@@ -1,3 +1,4 @@
+
 package bot.infrastructure.repository;
 
 import bot.domain.Deck;
@@ -7,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -16,13 +18,17 @@ class InMemoryDeckRepositoryTest {
     @DisplayName("Should find deck by its ID")
     void shouldFindDeckById() {
 
-        Deck english = new Deck(1L, "English", 100L);
-        Deck mathematics = new Deck(2L, "Mathematics", 100L);
+        UUID userId = UUID.randomUUID();
+        UUID englishId = UUID.randomUUID();
+        UUID mathematicsId = UUID.randomUUID();
+
+        Deck english = new Deck(englishId, "English", userId);
+        Deck mathematics = new Deck(mathematicsId, "Mathematics", userId);
 
         InMemoryDeckRepository repository =
                 new InMemoryDeckRepository(List.of(english, mathematics));
 
-        Optional<Deck> result = repository.findById(2L);
+        Optional<Deck> result = repository.findById(mathematicsId);
 
         assertTrue(result.isPresent());
         assertSame(mathematics, result.orElseThrow());
@@ -32,12 +38,18 @@ class InMemoryDeckRepositoryTest {
     @DisplayName("Should return empty Optional when deck ID does not exist")
     void shouldReturnEmptyWhenDeckNotFound() {
 
-        Deck english = new Deck(1L, "English", 100L);
+        Deck english = new Deck(
+                UUID.randomUUID(),
+                "English",
+                UUID.randomUUID()
+        );
 
         InMemoryDeckRepository repository =
                 new InMemoryDeckRepository(List.of(english));
 
-        Optional<Deck> result = repository.findById(999L);
+        UUID unknownId = UUID.randomUUID();
+
+        Optional<Deck> result = repository.findById(unknownId);
 
         assertTrue(result.isEmpty());
     }
@@ -46,16 +58,27 @@ class InMemoryDeckRepositoryTest {
     @DisplayName("Should return only decks belonging to the requested user")
     void shouldFindDecksByUserId() {
 
-        Deck english = new Deck(1L, "English", 100L);
-        Deck mathematics = new Deck(2L, "Mathematics", 200L);
-        Deck programming = new Deck(3L, "Programming", 100L);
+        UUID firstUserId = UUID.randomUUID();
+        UUID secondUserId = UUID.randomUUID();
+
+        Deck english = new Deck(
+                UUID.randomUUID(), "English", firstUserId
+        );
+
+        Deck mathematics = new Deck(
+                UUID.randomUUID(), "Mathematics", secondUserId
+        );
+
+        Deck programming = new Deck(
+                UUID.randomUUID(), "Programming", firstUserId
+        );
 
         InMemoryDeckRepository repository =
                 new InMemoryDeckRepository(
                         List.of(english, mathematics, programming)
                 );
 
-        List<Deck> result = repository.findByUserId(100L);
+        List<Deck> result = repository.findByUserId(firstUserId);
 
         assertEquals(2, result.size());
         assertSame(english, result.get(0));
@@ -66,12 +89,17 @@ class InMemoryDeckRepositoryTest {
     @DisplayName("Should return empty list when user has no decks")
     void shouldReturnEmptyListWhenUserHasNoDecks() {
 
-        Deck english = new Deck(1L, "English", 100L);
+        UUID firstUserId = UUID.randomUUID();
+        UUID secondUserId = UUID.randomUUID();
+
+        Deck english = new Deck(
+                UUID.randomUUID(), "English", firstUserId
+        );
 
         InMemoryDeckRepository repository =
                 new InMemoryDeckRepository(List.of(english));
 
-        List<Deck> result = repository.findByUserId(200L);
+        List<Deck> result = repository.findByUserId(secondUserId);
 
         assertTrue(result.isEmpty());
     }
@@ -80,9 +108,12 @@ class InMemoryDeckRepositoryTest {
     @DisplayName("Should not be affected by changes to the original input list")
     void shouldCopyInputList() {
 
+        UUID userId = UUID.randomUUID();
+        UUID deckId = UUID.randomUUID();
+
         List<Deck> decks = new ArrayList<>();
 
-        Deck english = new Deck(1L, "English", 100L);
+        Deck english = new Deck(deckId, "English", userId);
         decks.add(english);
 
         InMemoryDeckRepository repository =
@@ -90,24 +121,28 @@ class InMemoryDeckRepositoryTest {
 
         decks.clear();
 
-        assertTrue(repository.findById(1L).isPresent());
-        assertEquals(1, repository.findByUserId(100L).size());
+        assertTrue(repository.findById(deckId).isPresent());
+        assertEquals(1, repository.findByUserId(userId).size());
     }
 
     @Test
     @DisplayName("Should return an independent list when searching by user ID")
     void shouldReturnIndependentList() {
 
-        Deck english = new Deck(1L, "English", 100L);
+        UUID userId = UUID.randomUUID();
+
+        Deck english = new Deck(
+                UUID.randomUUID(), "English", userId
+        );
 
         InMemoryDeckRepository repository =
                 new InMemoryDeckRepository(List.of(english));
 
-        List<Deck> firstResult = repository.findByUserId(100L);
+        List<Deck> firstResult = repository.findByUserId(userId);
 
         firstResult.clear();
 
-        List<Deck> secondResult = repository.findByUserId(100L);
+        List<Deck> secondResult = repository.findByUserId(userId);
 
         assertEquals(1, secondResult.size());
         assertSame(english, secondResult.get(0));

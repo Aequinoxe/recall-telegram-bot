@@ -1,7 +1,10 @@
+
 package bot.domain;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -11,9 +14,9 @@ class DeckTest {
     @DisplayName("Should successfully create a deck and return its fields")
     void shouldCreateDeck() {
 
-        long id = 1L;
+        UUID id = UUID.randomUUID();
         String name = "English";
-        long userId = 100L;
+        UUID userId = UUID.randomUUID();
 
         Deck deck = new Deck(id, name, userId);
 
@@ -26,7 +29,11 @@ class DeckTest {
     @DisplayName("Should successfully change deck name")
     void shouldChangeDeckName() {
 
-        Deck deck = new Deck(1L, "English", 100L);
+        Deck deck = new Deck(
+                UUID.randomUUID(),
+                "English",
+                UUID.randomUUID()
+        );
 
         deck.setName("Mathematics");
 
@@ -37,11 +44,14 @@ class DeckTest {
     @DisplayName("Changing deck name should not affect its ID or user ID")
     void shouldPreserveIdsWhenChangingName() {
 
-        Deck deck = new Deck(1L, "English", 100L);
+        UUID id = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+
+        Deck deck = new Deck(id, "English", userId);
 
         deck.setName("Mathematics");
 
-        assertEquals(1L, deck.getId());
-        assertEquals(100L, deck.getUserId());
+        assertEquals(id, deck.getId());
+        assertEquals(userId, deck.getUserId());
     }
 }
