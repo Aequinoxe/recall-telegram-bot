@@ -1,4 +1,3 @@
-
 package bot.infrastructure.memory.tests;
 
 import bot.application.repository.CardRepository;
