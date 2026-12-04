@@ -1,4 +1,4 @@
-package bot.infrastructure.repository;
+package bot.infrastructure.memory.tests;
 
 public class InMemoryUserRepository {
 }

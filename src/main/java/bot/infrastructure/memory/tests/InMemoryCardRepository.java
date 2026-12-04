@@ -1,4 +1,5 @@
-package bot.infrastructure.repository;
+
+package bot.infrastructure.memory.tests;
 
 import bot.application.repository.CardRepository;
 import bot.domain.Card;
@@ -20,10 +21,11 @@ public class InMemoryCardRepository implements CardRepository {
         List<Card> result = new ArrayList<>();
 
         for (Card card : cards) {
-            if (card.getDeckId() == deckId) {
+            if (card.getDeckId().equals(deckId)) {
                 result.add(card);
             }
         }
+
         return result;
     }
 }

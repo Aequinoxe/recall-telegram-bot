@@ -1,3 +1,4 @@
+
 package bot.domain;
 
 import java.time.Instant;
@@ -11,6 +12,13 @@ public class User {
     private boolean notificationsEnabled;
 
     public User(UUID id, String name) {
+        if (id == null) {
+            throw new IllegalArgumentException("User ID cannot be null");
+        }
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("User name cannot be empty");
+        }
+
         this.id = id;
         this.name = name;
         this.notificationsEnabled = true;
@@ -37,6 +45,9 @@ public class User {
     }
 
     public void setName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("User name cannot be empty");
+        }
         this.name = name;
     }
 
@@ -45,6 +56,9 @@ public class User {
     }
 
     public void setStreakDays(int streakDays) {
+        if (streakDays < 0) {
+            throw new IllegalArgumentException("Streak days cannot be negative");
+        }
         this.streakDays = streakDays;
     }
 

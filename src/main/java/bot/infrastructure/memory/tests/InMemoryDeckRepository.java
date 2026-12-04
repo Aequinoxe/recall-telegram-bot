@@ -1,4 +1,5 @@
-package bot.infrastructure.repository;
+
+package bot.infrastructure.memory.tests;
 
 import bot.application.repository.DeckRepository;
 import bot.domain.Deck;
@@ -13,14 +14,14 @@ public class InMemoryDeckRepository implements DeckRepository {
     private final List<Deck> decks;
 
     public InMemoryDeckRepository(List<Deck> decks) {
-     this.decks = new ArrayList<>(decks);
+        this.decks = new ArrayList<>(decks);
     }
 
     @Override
     public Optional<Deck> findById(UUID id) {
 
         for (Deck deck : decks) {
-            if (deck.getId() == id) {
+            if (deck.getId().equals(id)) {
                 return Optional.of(deck);
             }
         }
@@ -32,7 +33,7 @@ public class InMemoryDeckRepository implements DeckRepository {
         List<Deck> result = new ArrayList<>();
 
         for (Deck deck : decks) {
-            if (deck.getUserId() == userId) {
+            if (deck.getUserId().equals(userId)) {
                 result.add(deck);
             }
         }

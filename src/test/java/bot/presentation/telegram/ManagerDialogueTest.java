@@ -5,8 +5,8 @@ import bot.application.IdGenerator;
 import bot.application.repository.ReviewRepository;
 import bot.domain.Card;
 import bot.domain.Deck;
-import bot.infrastructure.repository.InMemoryCardRepository;
-import bot.infrastructure.repository.InMemoryReviewRepository;
+import bot.infrastructure.memory.tests.InMemoryCardRepository;
+import bot.infrastructure.memory.tests.InMemoryReviewRepository;
 import bot.presentation.BotMessages;
 
 import org.junit.jupiter.api.Test;
