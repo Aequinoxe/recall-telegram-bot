@@ -2,6 +2,7 @@
 package bot.infrastructure.repository;
 
 import bot.domain.Card;
+import bot.infrastructure.memory.tests.InMemoryCardRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
