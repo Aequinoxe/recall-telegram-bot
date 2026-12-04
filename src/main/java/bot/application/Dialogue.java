@@ -1,3 +1,4 @@
+
 package bot.application;
 
 import bot.application.repository.CardRepository;
@@ -5,6 +6,7 @@ import bot.application.repository.ReviewRepository;
 import bot.domain.Card;
 import bot.domain.Deck;
 import bot.domain.Review;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -64,9 +66,7 @@ public class Dialogue {
     //It is verified that the card is allowed to be turned over.
     public String flipCard() {
         if (currentState != DialogueState.WAITING_FOR_FLIP) {
-            throw new IllegalStateException(
-                    "Сейчас нельзя перевернуть карточку"
-            );
+            throw new IllegalStateException("Сейчас нельзя перевернуть карточку");
         }
         currentState = DialogueState.WAITING_FOR_GRADE;
         return currentCard.getBack();
@@ -85,6 +85,7 @@ public class Dialogue {
                 result,
                 Instant.now()
         );
+
         reviewRepository.save(review);
         return toNextCard();
     }

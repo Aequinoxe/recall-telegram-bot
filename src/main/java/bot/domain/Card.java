@@ -45,7 +45,7 @@ public class Card {
         NEW,
         LEARNING,
         REVIEW,
-        RELEARNING  //используется лишь в качестве маркера состояния (currently). Логика обработки повторяет LEARNING.
+        RELEARNING  // используется лишь в качестве маркера состояния (currently). Логика обработки повторяет LEARNING.
     }
 
     private CardState state = CardState.NEW;
@@ -131,10 +131,16 @@ public class Card {
     }
 
     public void setIntervalDays(int intervalDays) {
+        if (intervalDays < 0) {
+            throw new IllegalArgumentException("Interval days cannot be negative");
+        }
         this.intervalDays = intervalDays;
     }
 
     public void setRepetitions(int repetitions) {
+        if (repetitions < 0) {
+            throw new IllegalArgumentException("Repetitions cannot be negative");
+        }
         this.repetitions = repetitions;
     }
 
@@ -159,6 +165,9 @@ public class Card {
     }
 
     public void setCardState(CardState cardState) {
+        if (cardState == null) {
+            throw new IllegalArgumentException("Card state cannot be null");
+        }
         this.state = cardState;
     }
 }
