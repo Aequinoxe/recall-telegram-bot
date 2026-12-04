@@ -1,5 +1,5 @@
 
-package bot.infrastructure.memory.tests;
+package bot.infrastructure.repository;
 
 import bot.application.repository.DeckRepository;
 import bot.domain.Deck;
