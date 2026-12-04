@@ -1,3 +1,4 @@
+
 package bot.infrastructure.repository;
 
 import bot.application.repository.CardRepository;
@@ -5,6 +6,7 @@ import bot.domain.Card;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class InMemoryCardRepository implements CardRepository {
 
@@ -15,14 +17,15 @@ public class InMemoryCardRepository implements CardRepository {
     }
 
     @Override
-    public List<Card> findByDeckId(long deckId) {
+    public List<Card> findByDeckId(UUID deckId) {
         List<Card> result = new ArrayList<>();
 
         for (Card card : cards) {
-            if (card.getDeckId() == deckId) {
+            if (card.getDeckId().equals(deckId)) {
                 result.add(card);
             }
         }
+
         return result;
     }
 }

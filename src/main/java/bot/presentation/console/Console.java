@@ -3,7 +3,6 @@ package bot.presentation.console;
 import bot.application.Dialogue;
 import bot.domain.Card;
 import static bot.domain.Review.ReviewResult.*;
-
 import java.util.Locale;
 import java.util.Scanner;
 import java.util.Optional;

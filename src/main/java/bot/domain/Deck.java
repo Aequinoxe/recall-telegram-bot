@@ -1,17 +1,30 @@
+
 package bot.domain;
 
-public class Deck {
-    private final long id;
-    private String name;
-    private final long userId;
+import java.util.UUID;
 
-    public Deck(long id, String name, long userId) {
+public class Deck {
+    private final UUID id;
+    private String name;
+    private final UUID userId;
+
+    public Deck(UUID id, String name, UUID userId) {
+        if (id == null) {
+            throw new IllegalArgumentException("Deck ID cannot be null");
+        }
+        if (userId == null) {
+            throw new IllegalArgumentException("User ID cannot be null");
+        }
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Deck name cannot be empty");
+        }
+
         this.id = id;
         this.name = name;
         this.userId = userId;
     }
 
-    public long getId() {
+    public UUID getId() {
         return id;
     }
 
@@ -19,11 +32,14 @@ public class Deck {
         return name;
     }
 
-    public long getUserId() {
+    public UUID getUserId() {
         return userId;
     }
 
     public void setName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Deck name cannot be empty");
+        }
         this.name = name;
     }
 }

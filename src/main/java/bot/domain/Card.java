@@ -1,21 +1,17 @@
+
 package bot.domain;
 
 import java.time.Instant;
+import java.util.UUID;
 
 public class Card {
-    private final long id;
-    private long deckId;
+    private final UUID id;
+    private final UUID deckId;
 
     private String front;
     private String back;
-
-    // The time when the card is scheduled for its next review.
     private Instant nextReviewAt;
-
-    // The current interval between card reviews.
     private int intervalDays;
-
-    // The number of times the card has been reviewed.
     private int repetitions;
 
     public enum CardState {
@@ -27,27 +23,26 @@ public class Card {
 
     private CardState state;
 
-    public Card(long id, long deckId, String front, String back) {
-        //card cannot be empty
-        if (front == null || front.isBlank()) {
-            throw new IllegalArgumentException("Front text cannot be empty");
+    public Card(UUID id, UUID deckId, String front, String back) {
+        if (id == null) {
+            throw new IllegalArgumentException("Card ID cannot be null");
         }
-        if (back == null || back.isBlank()) {
-            throw new IllegalArgumentException("Back text cannot be empty");
+        if (deckId == null) {
+            throw new IllegalArgumentException("Deck ID cannot be null");
         }
 
         this.id = id;
         this.deckId = deckId;
-        this.front = front;
-        this.back = back;
+        setFront(front);
+        setBack(back);
         this.state = CardState.NEW;
     }
 
-    public long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public long getDeckId() {
+    public UUID getDeckId() {
         return deckId;
     }
 
@@ -75,15 +70,17 @@ public class Card {
         return state;
     }
 
-    public void setDeckId(long deckId) {
-        this.deckId = deckId;
-    }
-
     public void setFront(String front) {
+        if (front == null || front.isBlank()) {
+            throw new IllegalArgumentException("Front text cannot be empty");
+        }
         this.front = front;
     }
 
     public void setBack(String back) {
+        if (back == null || back.isBlank()) {
+            throw new IllegalArgumentException("Back text cannot be empty");
+        }
         this.back = back;
     }
 
@@ -92,14 +89,23 @@ public class Card {
     }
 
     public void setIntervalDays(int intervalDays) {
+        if (intervalDays < 0) {
+            throw new IllegalArgumentException("Interval days cannot be negative");
+        }
         this.intervalDays = intervalDays;
     }
 
     public void setRepetitions(int repetitions) {
+        if (repetitions < 0) {
+            throw new IllegalArgumentException("Repetitions cannot be negative");
+        }
         this.repetitions = repetitions;
     }
 
     public void setCardState(CardState cardState) {
+        if (cardState == null) {
+            throw new IllegalArgumentException("Card state cannot be null");
+        }
         this.state = cardState;
     }
 }

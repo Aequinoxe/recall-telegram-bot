@@ -1,3 +1,4 @@
+
 package bot.application;
 
 import bot.application.Dialogue;
@@ -10,6 +11,7 @@ import bot.infrastructure.repository.InMemoryReviewRepository;
 import bot.presentation.console.Console;
 
 import java.util.List;
+import java.util.UUID;
 
 public class RecallBotApplication {
 
@@ -17,13 +19,17 @@ public class RecallBotApplication {
     }
 
     public static void main(String[] args) {
-        Deck deck = new Deck(1L, "English", 1L);
+
+        UUID userId = UUID.randomUUID();
+        UUID deckId = UUID.randomUUID();
+
+        Deck deck = new Deck(deckId, "English", userId);
 
         List<Card> cards = List.of(
-                new Card(1L, 1L, "apple", "яблоко"),
-                new Card(2L, 1L, "book", "книга"),
-                new Card(3L, 1L, "house", "дом"),
-                new Card(4L, 1L, "equation", "уравнение")
+                new Card(UUID.randomUUID(), deckId, "apple", "яблоко"),
+                new Card(UUID.randomUUID(), deckId, "book", "книга"),
+                new Card(UUID.randomUUID(), deckId, "house", "дом"),
+                new Card(UUID.randomUUID(), deckId, "equation", "уравнение")
         );
 
         CardRepository cardRepository =
@@ -38,7 +44,7 @@ public class RecallBotApplication {
                 deck,
                 cardRepository,
                 reviewRepository,
-                idGenerator::getNextId
+                idGenerator::generate
         );
 
         Console console = new Console(dialogue);

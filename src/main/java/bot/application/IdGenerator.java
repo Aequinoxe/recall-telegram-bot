@@ -1,10 +1,10 @@
 package bot.application;
 
+import java.util.UUID;
+
 public class IdGenerator {
 
-    private long nextId = 1;
-
-    public long getNextId() {
-        return nextId++;
+    public UUID generate() {
+        return UUID.randomUUID();
     }
 }

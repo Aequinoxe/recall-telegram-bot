@@ -1,3 +1,4 @@
+
 package bot.application;
 
 import bot.application.repository.CardRepository;
@@ -5,17 +6,19 @@ import bot.application.repository.ReviewRepository;
 import bot.domain.Card;
 import bot.domain.Deck;
 import bot.domain.Review;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.LongSupplier;
+import java.util.UUID;
+import java.util.function.Supplier;
 
 public class Dialogue {
     private final ReviewRepository reviewRepository;
-    private final LongSupplier reviewIdGenerator;
+    private final Supplier<UUID> reviewIdGenerator;
     private final List<Card> cards;
-    private DialogueState currentState =
-            DialogueState.NOT_STARTED;
+
+    private DialogueState currentState = DialogueState.NOT_STARTED;
     private Card currentCard;
     private int currentCardIndex = 0;
 
@@ -24,25 +27,22 @@ public class Dialogue {
         WAITING_FOR_FLIP,
         WAITING_FOR_GRADE,
         FINISHED
-
-
     }
 
     public Dialogue(
             Deck deck,
             CardRepository cardRepository,
             ReviewRepository reviewRepository,
-            LongSupplier reviewIdGenerator
+            Supplier<UUID> reviewIdGenerator
     ) {
         this.reviewRepository = reviewRepository;
-
         this.reviewIdGenerator = reviewIdGenerator;
-
         this.cards = cardRepository.findByDeckId(deck.getId());
     }
 
     public boolean isActive() {
-        return currentState == DialogueState.WAITING_FOR_FLIP || currentState == DialogueState.WAITING_FOR_GRADE;
+        return currentState == DialogueState.WAITING_FOR_FLIP
+                || currentState == DialogueState.WAITING_FOR_GRADE;
     }
 
     public DialogueState getCurrentState() {
@@ -57,15 +57,12 @@ public class Dialogue {
         if (currentState != DialogueState.NOT_STARTED) {
             throw new IllegalStateException("Сессия уже началась");
         }
-
         return toNextCard();
     }
 
     public String flipCard() {
         if (currentState != DialogueState.WAITING_FOR_FLIP) {
-            throw new IllegalStateException(
-                    "Сейчас нельзя перевернуть карточку"
-            );
+            throw new IllegalStateException("Сейчас нельзя перевернуть карточку");
         }
 
         currentState = DialogueState.WAITING_FOR_GRADE;
@@ -81,11 +78,12 @@ public class Dialogue {
         }
 
         Review review = new Review(
-                reviewIdGenerator.getAsLong(),
+                reviewIdGenerator.get(),
                 currentCard.getId(),
                 result,
                 Instant.now()
         );
+
         reviewRepository.save(review);
         return toNextCard();
     }
