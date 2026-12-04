@@ -1,7 +1,8 @@
 
-package bot.infrastructure.repository;
+package bot.memorytests;
 
 import bot.domain.Card;
+import bot.infrastructure.repository.InMemoryCardRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

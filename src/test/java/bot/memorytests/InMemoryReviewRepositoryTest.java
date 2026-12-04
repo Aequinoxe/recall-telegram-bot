@@ -1,7 +1,8 @@
 
-package bot.infrastructure.repository;
+package bot.memorytests;
 
 import bot.domain.Review;
+import bot.infrastructure.repository.InMemoryReviewRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
