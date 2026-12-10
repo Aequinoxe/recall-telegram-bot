@@ -1,3 +1,4 @@
+
 package bot.infrastructure.repository;
 
 import bot.domain.Deck;
@@ -16,6 +17,7 @@ import java.util.UUID;
 public class JdbcDeckRepository implements DeckRepository {
     //храним подключение к базе
     private final ConnectionFactory connectionFactory;
+
     //внедрение зависимости
     public JdbcDeckRepository(ConnectionFactory connectionFactory) {
         this.connectionFactory = connectionFactory;
@@ -45,6 +47,7 @@ public class JdbcDeckRepository implements DeckRepository {
         }
         return Optional.empty();
     }
+
     //метод находит все колоды пользователя
     @Override
     public List<Deck> findByUserId(UUID userId) {
