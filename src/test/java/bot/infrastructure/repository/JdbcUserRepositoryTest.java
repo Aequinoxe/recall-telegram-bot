@@ -73,4 +73,24 @@ class JdbcUserRepositoryTest extends JdbcRepositoryTestSupport {
 
         assertTrue(repository.existsById(id));
     }
+    @Test
+    void saveAndFindByTelegramIdShouldWork() {
+        UUID id = UUID.randomUUID();
+        Long telegramId = 123456789L;
+        User user = new User(id, telegramId, "Alice");
+
+        repository.save(user);
+
+        Optional<User> result =
+                repository.findByTelegramId(telegramId);
+
+        assertTrue(result.isPresent());
+        assertEquals(id, result.get().getId());
+        assertEquals(telegramId, result.get().getTelegramId());
+        assertEquals("Alice", result.get().getName());
+    }
+    @Test
+    void findByTelegramIdShouldReturnEmptyWhenUserDoesNotExist() {
+        assertTrue(repository.findByTelegramId(999999999L).isEmpty());
+    }
 }

@@ -15,7 +15,10 @@ public class InMemoryCardRepository implements CardRepository {
     public InMemoryCardRepository(List<Card> cards) {
         this.cards = new ArrayList<>(cards);
     }
-
+    @Override
+    public void save(Card card) {
+        cards.add(card);
+    }
     @Override
     public List<Card> findByDeckId(UUID deckId) {
         List<Card> result = new ArrayList<>();

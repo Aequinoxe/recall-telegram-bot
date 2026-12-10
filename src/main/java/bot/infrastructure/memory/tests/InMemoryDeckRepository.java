@@ -12,7 +12,10 @@ import java.util.UUID;
 public class InMemoryDeckRepository implements DeckRepository {
 
     private final List<Deck> decks;
-
+    @Override
+    public void save(Deck deck) {
+        decks.add(deck);
+    }
     public InMemoryDeckRepository(List<Deck> decks) {
         this.decks = new ArrayList<>(decks);
     }

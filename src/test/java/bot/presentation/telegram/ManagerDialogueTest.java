@@ -5,8 +5,11 @@ import bot.application.IdGenerator;
 import bot.application.repository.ReviewRepository;
 import bot.domain.Card;
 import bot.domain.Deck;
+import bot.domain.User;
 import bot.infrastructure.memory.tests.InMemoryCardRepository;
+import bot.infrastructure.memory.tests.InMemoryDeckRepository;
 import bot.infrastructure.memory.tests.InMemoryReviewRepository;
+import bot.infrastructure.memory.tests.InMemoryUserRepository;
 import bot.presentation.BotMessages;
 
 import org.junit.jupiter.api.Test;
@@ -22,11 +25,27 @@ class ManagerDialogueTest {
 
     private ManagerDialogue createManager(List<Card> cards) {
 
+        UUID userId = UUID.randomUUID();
+
+        User user = new User(
+                userId,
+                100L,
+                "Test user"
+        );
+
+        InMemoryUserRepository userRepository =
+                new InMemoryUserRepository();
+
+        userRepository.save(user);
+
         Deck deck = new Deck(
                 deckId,
                 "English",
-                UUID.randomUUID()
+                userId
         );
+
+        InMemoryDeckRepository deckRepository =
+                new InMemoryDeckRepository(List.of(deck));
 
         InMemoryCardRepository cardRepository =
                 new InMemoryCardRepository(cards);
@@ -37,10 +56,25 @@ class ManagerDialogueTest {
         IdGenerator idGenerator = new IdGenerator();
 
         return new ManagerDialogue(
-                deck,
+                userRepository,
+                deckRepository,
                 cardRepository,
                 reviewRepository,
+                idGenerator::generate,
                 idGenerator::generate
+        );
+    }
+
+    private String send(
+            ManagerDialogue manager,
+            Long telegramId,
+            String text
+    ) {
+        return manager.handleMessage(
+                telegramId,
+                telegramId,
+                "Test user",
+                text
         );
     }
 
@@ -55,7 +89,7 @@ class ManagerDialogueTest {
     void shouldRequireStartBeforeInteraction() {
         ManagerDialogue manager = createManager(createCards());
 
-        String response = manager.handleMessage(100L, "abracadabra");
+        String response = send(manager, 100L, "abracadabra");
 
         assertEquals(BotMessages.TELEGRAM_START_REQUIRED, response);
     }
@@ -64,7 +98,7 @@ class ManagerDialogueTest {
     void shouldRequireStartBeforeTraining() {
         ManagerDialogue manager = createManager(createCards());
 
-        String response = manager.handleMessage(100L, "/train");
+        String response = send(manager, 100L, "/train");
 
         assertEquals(BotMessages.TELEGRAM_START_REQUIRED, response);
     }
@@ -73,13 +107,13 @@ class ManagerDialogueTest {
     void shouldShowWelcomeWithoutStartingTraining() {
         ManagerDialogue manager = createManager(createCards());
 
-        String response = manager.handleMessage(100L, "/start");
+        String response = send(manager, 100L, "/start");
 
         assertTrue(response.contains("Добро пожаловать"));
         assertTrue(response.contains("/help"));
         assertTrue(response.contains("/train"));
 
-        String flipResponse = manager.handleMessage(100L, "/flip");
+        String flipResponse = send(manager, 100L, "/flip");
 
         assertTrue(flipResponse.contains("/train"));
         assertTrue(flipResponse.contains("/help"));
@@ -89,7 +123,7 @@ class ManagerDialogueTest {
     void shouldShowHelpWithoutActiveTraining() {
         ManagerDialogue manager = createManager(createCards());
 
-        String response = manager.handleMessage(100L, "/help");
+        String response = send(manager, 100L, "/help");
 
         assertEquals(BotMessages.TELEGRAM_HELP, response);
     }
@@ -98,9 +132,9 @@ class ManagerDialogueTest {
     void shouldSuggestTrainAndHelpAfterIntroduction() {
         ManagerDialogue manager = createManager(createCards());
 
-        manager.handleMessage(100L, "/start");
+        send(manager, 100L, "/start");
 
-        String response = manager.handleMessage(100L, "abracadabra");
+        String response = send(manager, 100L, "abracadabra");
 
         assertTrue(response.contains("/train"));
         assertTrue(response.contains("/help"));
@@ -110,33 +144,34 @@ class ManagerDialogueTest {
     void shouldStartTraining() {
         ManagerDialogue manager = createManager(createCards());
 
-        manager.handleMessage(100L, "/start");
+        send(manager, 100L, "/start");
 
-        String response = manager.handleMessage(100L, "/train");
+        String response = send(manager, 100L, "/train");
 
         assertTrue(response.contains("apple"));
         assertTrue(response.contains("/flip"));
     }
 
     @Test
-    void shouldHandleEmptyDeck() {
+    void shouldCreateStarterCardsForNewUser() {
         ManagerDialogue manager = createManager(List.of());
 
-        manager.handleMessage(100L, "/start");
+        send(manager, 100L, "/start");
 
-        String response = manager.handleMessage(100L, "/train");
+        String response = send(manager, 100L, "/train");
 
-        assertEquals(BotMessages.NO_CARDS, response);
+        assertTrue(response.contains("apple"));
+        assertTrue(response.contains("/flip"));
     }
 
     @Test
     void shouldContinueWithUnflippedCard() {
         ManagerDialogue manager = createManager(createCards());
 
-        manager.handleMessage(100L, "/start");
-        manager.handleMessage(100L, "/train");
+        send(manager, 100L, "/start");
+        send(manager, 100L, "/train");
 
-        String response = manager.handleMessage(100L, "/continue");
+        String response = send(manager, 100L, "/continue");
 
         assertTrue(response.contains("apple"));
         assertTrue(response.contains("/flip"));
@@ -146,10 +181,10 @@ class ManagerDialogueTest {
     void shouldFlipCardAndShowGradeOptions() {
         ManagerDialogue manager = createManager(createCards());
 
-        manager.handleMessage(100L, "/start");
-        manager.handleMessage(100L, "/train");
+        send(manager, 100L, "/start");
+        send(manager, 100L, "/train");
 
-        String response = manager.handleMessage(100L, "/flip");
+        String response = send(manager, 100L, "/flip");
 
         assertTrue(response.contains("яблоко"));
         assertTrue(response.contains("AGAIN"));
@@ -162,11 +197,11 @@ class ManagerDialogueTest {
     void shouldContinueWithFlippedCard() {
         ManagerDialogue manager = createManager(createCards());
 
-        manager.handleMessage(100L, "/start");
-        manager.handleMessage(100L, "/train");
-        manager.handleMessage(100L, "/flip");
+        send(manager, 100L, "/start");
+        send(manager, 100L, "/train");
+        send(manager, 100L, "/flip");
 
-        String response = manager.handleMessage(100L, "/continue");
+        String response = send(manager, 100L, "/continue");
 
         assertTrue(response.contains("apple"));
         assertTrue(response.contains("яблоко"));
@@ -183,11 +218,11 @@ class ManagerDialogueTest {
         for (String grade : grades) {
             ManagerDialogue manager = createManager(createCards());
 
-            manager.handleMessage(100L, "/start");
-            manager.handleMessage(100L, "/train");
-            manager.handleMessage(100L, "/flip");
+            send(manager, 100L, "/start");
+            send(manager, 100L, "/train");
+            send(manager, 100L, "/flip");
 
-            String response = manager.handleMessage(100L, grade);
+            String response = send(manager, 100L, grade);
 
             assertTrue(
                     response.contains("book"),
@@ -200,10 +235,10 @@ class ManagerDialogueTest {
     void shouldRejectGradeBeforeFlip() {
         ManagerDialogue manager = createManager(createCards());
 
-        manager.handleMessage(100L, "/start");
-        manager.handleMessage(100L, "/train");
+        send(manager, 100L, "/start");
+        send(manager, 100L, "/train");
 
-        String response = manager.handleMessage(100L, "3");
+        String response = send(manager, 100L, "3");
 
         assertEquals(BotMessages.INVALID_ACTION, response);
     }
@@ -212,11 +247,11 @@ class ManagerDialogueTest {
     void shouldRejectRepeatedFlip() {
         ManagerDialogue manager = createManager(createCards());
 
-        manager.handleMessage(100L, "/start");
-        manager.handleMessage(100L, "/train");
-        manager.handleMessage(100L, "/flip");
+        send(manager, 100L, "/start");
+        send(manager, 100L, "/train");
+        send(manager, 100L, "/flip");
 
-        String response = manager.handleMessage(100L, "/flip");
+        String response = send(manager, 100L, "/flip");
 
         assertEquals(BotMessages.INVALID_ACTION, response);
     }
@@ -225,17 +260,17 @@ class ManagerDialogueTest {
     void shouldNotResetActiveTraining() {
         ManagerDialogue manager = createManager(createCards());
 
-        manager.handleMessage(100L, "/start");
-        manager.handleMessage(100L, "/train");
+        send(manager, 100L, "/start");
+        send(manager, 100L, "/train");
 
-        manager.handleMessage(100L, "/flip");
-        manager.handleMessage(100L, "3");
+        send(manager, 100L, "/flip");
+        send(manager, 100L, "3");
 
-        String response = manager.handleMessage(100L, "/train");
+        String response = send(manager, 100L, "/train");
 
         assertTrue(response.contains("активная тренировка"));
 
-        String currentCard = manager.handleMessage(100L, "/continue");
+        String currentCard = send(manager, 100L, "/continue");
 
         assertTrue(currentCard.contains("book"));
     }
@@ -244,17 +279,17 @@ class ManagerDialogueTest {
     void shouldPreserveTrainingWhenStartIsRepeated() {
         ManagerDialogue manager = createManager(createCards());
 
-        manager.handleMessage(100L, "/start");
-        manager.handleMessage(100L, "/train");
+        send(manager, 100L, "/start");
+        send(manager, 100L, "/train");
 
-        manager.handleMessage(100L, "/flip");
-        manager.handleMessage(100L, "3");
+        send(manager, 100L, "/flip");
+        send(manager, 100L, "3");
 
-        String response = manager.handleMessage(100L, "/start");
+        String response = send(manager, 100L, "/start");
 
         assertTrue(response.contains("Добро пожаловать"));
 
-        String currentCard = manager.handleMessage(100L, "/continue");
+        String currentCard = send(manager, 100L, "/continue");
 
         assertTrue(currentCard.contains("book"));
     }
@@ -266,26 +301,26 @@ class ManagerDialogueTest {
         Long user1 = 100L;
         Long user2 = 200L;
 
-        manager.handleMessage(user1, "/start");
-        manager.handleMessage(user2, "/start");
+        send(manager, user1, "/start");
+        send(manager, user2, "/start");
 
-        String firstCardUser1 = manager.handleMessage(user1, "/train");
-        String firstCardUser2 = manager.handleMessage(user2, "/train");
+        String firstCardUser1 = send(manager, user1, "/train");
+        String firstCardUser2 = send(manager, user2, "/train");
 
         assertTrue(firstCardUser1.contains("apple"));
         assertTrue(firstCardUser2.contains("apple"));
 
-        manager.handleMessage(user1, "/flip");
+        send(manager, user1, "/flip");
 
-        String nextCardUser1 = manager.handleMessage(user1, "3");
+        String nextCardUser1 = send(manager, user1, "3");
 
         assertTrue(nextCardUser1.contains("book"));
 
-        String currentCardUser2 = manager.handleMessage(user2, "/continue");
+        String currentCardUser2 = send(manager, user2, "/continue");
 
         assertTrue(currentCardUser2.contains("apple"));
 
-        String currentCardUser1 = manager.handleMessage(user1, "/continue");
+        String currentCardUser1 = send(manager, user1, "/continue");
 
         assertTrue(currentCardUser1.contains("book"));
     }
@@ -303,15 +338,15 @@ class ManagerDialogueTest {
 
         ManagerDialogue manager = createManager(cards);
 
-        manager.handleMessage(100L, "/start");
-        manager.handleMessage(100L, "/train");
-        manager.handleMessage(100L, "/flip");
+        send(manager, 100L, "/start");
+        send(manager, 100L, "/train");
+        send(manager, 100L, "/flip");
 
-        String finishResponse = manager.handleMessage(100L, "3");
+        String finishResponse = send(manager, 100L, "3");
 
         assertTrue(finishResponse.contains("Тренировка завершена"));
 
-        String newTraining = manager.handleMessage(100L, "/train");
+        String newTraining = send(manager, 100L, "/train");
 
         assertTrue(newTraining.contains("apple"));
     }
@@ -323,21 +358,21 @@ class ManagerDialogueTest {
         Long user1 = 100L;
         Long user2 = 200L;
 
-        manager.handleMessage(user1, "/start");
-        manager.handleMessage(user2, "/start");
+        send(manager, user1, "/start");
+        send(manager, user2, "/start");
 
-        manager.handleMessage(user1, "/train");
-        manager.handleMessage(user2, "/train");
+        send(manager, user1, "/train");
+        send(manager, user2, "/train");
 
-        String exitResponse = manager.handleMessage(user1, "/exit");
+        String exitResponse = send(manager, user1, "/exit");
 
         assertTrue(exitResponse.contains("Спасибо за занятие"));
 
-        String responseUser1 = manager.handleMessage(user1, "/continue");
+        String responseUser1 = send(manager, user1, "/continue");
 
         assertTrue(responseUser1.contains("/train"));
 
-        String responseUser2 = manager.handleMessage(user2, "/continue");
+        String responseUser2 = send(manager, user2, "/continue");
 
         assertTrue(responseUser2.contains("apple"));
     }

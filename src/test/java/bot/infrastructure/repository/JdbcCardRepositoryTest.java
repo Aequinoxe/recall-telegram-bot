@@ -42,6 +42,8 @@ class JdbcCardRepositoryTest extends JdbcRepositoryTestSupport {
         assertEquals(Card.CardState.NEW, card.getCardState());
         assertEquals(0, card.getIntervalDays());
         assertEquals(0, card.getRepetitions());
+        assertEquals(2.5, card.getEaseFactor());
+        assertEquals(Card.LearningStep.FIRST, card.getLearningStep());
         assertNull(card.getNextReviewAt());
     }
 
@@ -73,8 +75,8 @@ class JdbcCardRepositoryTest extends JdbcRepositoryTestSupport {
              PreparedStatement statement = connection.prepareStatement("""
                      INSERT INTO cards
                      (id, deck_id, front, back, next_review_at,
-                      interval_days, repetitions, state)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                      interval_days, repetitions, state, ease_factor, learning_step)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                      """)) {
 
             statement.setObject(1, cardId);
@@ -85,7 +87,8 @@ class JdbcCardRepositoryTest extends JdbcRepositoryTestSupport {
             statement.setInt(6, 7);
             statement.setInt(7, 3);
             statement.setString(8, "REVIEW");
-
+            statement.setDouble(9, 2.8);
+            statement.setString(10, "SECOND");
             statement.executeUpdate();
         }
 
@@ -95,5 +98,57 @@ class JdbcCardRepositoryTest extends JdbcRepositoryTestSupport {
         assertEquals(7, card.getIntervalDays());
         assertEquals(3, card.getRepetitions());
         assertEquals(Card.CardState.REVIEW, card.getCardState());
+        assertEquals(2.8, card.getEaseFactor());
+        assertEquals(Card.LearningStep.SECOND, card.getLearningStep());
     }
+
+    @Test
+    void saveAndFindByDeckIdShouldWork() throws SQLException {
+        UUID userId = UUID.randomUUID();
+        UUID deckId = UUID.randomUUID();
+        UUID cardId = UUID.randomUUID();
+
+        insertUser(userId);
+        insertDeck(deckId, userId);
+
+        Card card = new Card(
+                cardId,
+                deckId,
+                "apple",
+                "яблоко"
+        );
+
+        Instant nextReview =
+                Instant.parse("2026-12-15T10:30:00Z");
+
+        card.setNextReviewAt(nextReview);
+        card.setIntervalDays(7);
+        card.setRepetitions(3);
+        card.setCardState(Card.CardState.REVIEW);
+        card.setEaseFactor(2.8);
+        card.setLearningStep(Card.LearningStep.SECOND);
+
+        repository.save(card);
+
+        List<Card> cards = repository.findByDeckId(deckId);
+
+        assertEquals(1, cards.size());
+
+        Card savedCard = cards.get(0);
+
+        assertEquals(cardId, savedCard.getId());
+        assertEquals(deckId, savedCard.getDeckId());
+        assertEquals("apple", savedCard.getFront());
+        assertEquals("яблоко", savedCard.getBack());
+        assertEquals(nextReview, savedCard.getNextReviewAt());
+        assertEquals(7, savedCard.getIntervalDays());
+        assertEquals(3, savedCard.getRepetitions());
+        assertEquals(Card.CardState.REVIEW, savedCard.getCardState());
+        assertEquals(2.8, savedCard.getEaseFactor());
+        assertEquals(
+                Card.LearningStep.SECOND,
+                savedCard.getLearningStep()
+        );
+    }
+
 }

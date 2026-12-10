@@ -1,3 +1,4 @@
+
 package bot.infrastructure.repository;
 
 import bot.domain.Deck;
@@ -16,10 +17,34 @@ import java.util.UUID;
 public class JdbcDeckRepository implements DeckRepository {
     //храним подключение к базе
     private final ConnectionFactory connectionFactory;
+
     //внедрение зависимости
     public JdbcDeckRepository(ConnectionFactory connectionFactory) {
         this.connectionFactory = connectionFactory;
     }
+
+    //метод сохраняет одну колоду
+    @Override
+    public void save(Deck deck) {
+        String sql = """
+                INSERT INTO decks (id, user_id, name)
+                VALUES (?, ?, ?)
+                """;
+
+        try (Connection connection = connectionFactory.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setObject(1, deck.getId());
+            statement.setObject(2, deck.getUserId());
+            statement.setString(3, deck.getName());
+
+            statement.executeUpdate();
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to save deck", e);
+        }
+    }
+
     //метод находит одну колоду
     @Override
     public Optional<Deck> findById(UUID id) {
@@ -45,6 +70,7 @@ public class JdbcDeckRepository implements DeckRepository {
         }
         return Optional.empty();
     }
+
     //метод находит все колоды пользователя
     @Override
     public List<Deck> findByUserId(UUID userId) {
