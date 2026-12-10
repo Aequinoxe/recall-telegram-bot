@@ -1,12 +1,15 @@
+
 package bot.infrastructure.repository;
 
 import bot.application.repository.UserRepository;
 import bot.domain.User;
 import bot.infrastructure.database.ConnectionFactory;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.sql.ResultSet;
 import java.util.Optional;
 import java.util.UUID;
 import java.time.OffsetDateTime;//для чтения даты из базы
@@ -24,24 +27,31 @@ public class JdbcUserRepository implements UserRepository {
     public void save(User user) {
         String sql = """
                 INSERT INTO users
-                (id, name, last_review_at, streak_days, notifications_enabled)
-                VALUES (?, ?, ?, ?, ?)
+                (id, telegram_id, name, last_review_at, streak_days, notifications_enabled)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """;
 
         try (Connection connection = connectionFactory.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setObject(1, user.getId());
-            statement.setString(2, user.getName());
 
-            if (user.getLastReviewAt() == null) {
-                statement.setNull(3, Types.TIMESTAMP_WITH_TIMEZONE);
+            if (user.getTelegramId() == null) {
+                statement.setNull(2, Types.BIGINT);
             } else {
-                statement.setObject(3, user.getLastReviewAt().atOffset(ZoneOffset.UTC));
+                statement.setLong(2, user.getTelegramId());
             }
 
-            statement.setInt(4, user.getStreakDays());
-            statement.setBoolean(5, user.isNotificationsEnabled());
+            statement.setString(3, user.getName());
+
+            if (user.getLastReviewAt() == null) {
+                statement.setNull(4, Types.TIMESTAMP_WITH_TIMEZONE);
+            } else {
+                statement.setObject(4, user.getLastReviewAt().atOffset(ZoneOffset.UTC));
+            }
+
+            statement.setInt(5, user.getStreakDays());
+            statement.setBoolean(6, user.isNotificationsEnabled());
 
             statement.executeUpdate();
 
@@ -53,7 +63,7 @@ public class JdbcUserRepository implements UserRepository {
     @Override
     public Optional<User> findById(UUID id) {
         String sql = """
-                SELECT id, name, last_review_at, streak_days, notifications_enabled
+                SELECT id, telegram_id, name, last_review_at, streak_days, notifications_enabled
                 FROM users
                 WHERE id = ?
                 """;
@@ -66,23 +76,7 @@ public class JdbcUserRepository implements UserRepository {
             try (var resultSet = statement.executeQuery()) {
 
                 if (resultSet.next()) {
-                    User user = new User(
-                            resultSet.getObject("id", UUID.class),
-                            resultSet.getString("name")
-                    );
-
-                    OffsetDateTime lastReviewAt = resultSet.getObject("last_review_at", OffsetDateTime.class);
-
-                    if (lastReviewAt != null) {
-                        user.setLastReviewAt(lastReviewAt.toInstant());
-                    }
-
-                    user.setStreakDays(resultSet.getInt("streak_days"));
-                    user.setNotificationsEnabled(
-                            resultSet.getBoolean("notifications_enabled")
-                    );
-
-                    return Optional.of(user);
+                    return Optional.of(mapUser(resultSet));
                 }
 
                 return Optional.empty();
@@ -91,6 +85,63 @@ public class JdbcUserRepository implements UserRepository {
         } catch (SQLException e) {
             throw new RuntimeException("Could not find user", e);
         }
+    }
+
+    @Override
+    public Optional<User> findByTelegramId(Long telegramId) {
+        if (telegramId == null) {
+            throw new IllegalArgumentException("Telegram ID cannot be null");
+        }
+
+        String sql = """
+                SELECT id, telegram_id, name, last_review_at, streak_days, notifications_enabled
+                FROM users
+                WHERE telegram_id = ?
+                """;
+
+        try (Connection connection = connectionFactory.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, telegramId);
+
+            try (var resultSet = statement.executeQuery()) {
+
+                if (resultSet.next()) {
+                    return Optional.of(mapUser(resultSet));
+                }
+
+                return Optional.empty();
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Could not find user by Telegram ID", e);
+        }
+    }
+
+    //Преобразует запись из базы данных в объект User
+    private User mapUser(ResultSet resultSet) throws SQLException {
+        long telegramIdValue = resultSet.getLong("telegram_id");
+        Long telegramId = resultSet.wasNull() ? null : telegramIdValue;
+
+        User user = new User(
+                resultSet.getObject("id", UUID.class),
+                telegramId,
+                resultSet.getString("name")
+        );
+
+        OffsetDateTime lastReviewAt =
+                resultSet.getObject("last_review_at", OffsetDateTime.class);
+
+        if (lastReviewAt != null) {
+            user.setLastReviewAt(lastReviewAt.toInstant());
+        }
+
+        user.setStreakDays(resultSet.getInt("streak_days"));
+        user.setNotificationsEnabled(
+                resultSet.getBoolean("notifications_enabled")
+        );
+
+        return user;
     }
 
     @Override
@@ -108,11 +159,13 @@ public class JdbcUserRepository implements UserRepository {
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, user.getName());
+
             if (user.getLastReviewAt() == null) {
                 statement.setNull(2, Types.TIMESTAMP_WITH_TIMEZONE);
             } else {
                 statement.setObject(2, user.getLastReviewAt().atOffset(ZoneOffset.UTC));
             }
+
             statement.setInt(3, user.getStreakDays());
             statement.setBoolean(4, user.isNotificationsEnabled());
             statement.setObject(5, user.getId());
@@ -123,6 +176,7 @@ public class JdbcUserRepository implements UserRepository {
             throw new RuntimeException("Could not update user", e);
         }
     }
+
     //возвращает true или false
     @Override
     public boolean existsById(UUID id) {

@@ -8,4 +8,5 @@ public interface UserRepository {
     Optional<User> findById(UUID id);
     void update(User user);
     boolean existsById(UUID id);
+    Optional<User> findByTelegramId(Long telegramId);
 }

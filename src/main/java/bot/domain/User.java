@@ -10,8 +10,9 @@ public class User {
     private Instant lastReviewAt;
     private int streakDays;
     private boolean notificationsEnabled;
+    private final Long telegramId;
 
-    public User(UUID id, String name) {
+    public User(UUID id, Long telegramId, String name) {
         if (id == null) {
             throw new IllegalArgumentException("User ID cannot be null");
         }
@@ -20,12 +21,21 @@ public class User {
         }
 
         this.id = id;
+        this.telegramId = telegramId;
         this.name = name;
         this.notificationsEnabled = true;
     }
 
+    public User(UUID id, String name) {
+        this(id, null, name); //вызывает конструктор выше
+    }
+
     public UUID getId() {
         return id;
+    }
+
+    public Long getTelegramId() {
+        return telegramId;
     }
 
     public String getName() {
