@@ -6,13 +6,9 @@ import bot.application.repository.DeckRepository;
 import bot.application.repository.ReviewRepository;
 import bot.domain.Card;
 import bot.domain.Deck;
-import bot.infrastructure.database.ConnectionFactory;
 import bot.infrastructure.memory.tests.InMemoryCardRepository;
+import bot.infrastructure.memory.tests.InMemoryDeckRepository;
 import bot.infrastructure.memory.tests.InMemoryReviewRepository;
-import bot.infrastructure.repository.JdbcCardRepository;
-import bot.infrastructure.repository.JdbcDeckRepository;
-import bot.infrastructure.repository.JdbcReviewRepository;
-import bot.infrastructure.repository.JdbcUserRepository;
 import bot.presentation.console.Console;
 import bot.presentation.telegram.ManagerDialogue;
 import bot.presentation.telegram.TelegramBot;
@@ -33,26 +29,26 @@ public class RecallBotApplication {
 
         IdGenerator idGenerator = new IdGenerator();
 
+        UUID deckId = idGenerator.generate();
+        UUID userId = idGenerator.generate();
+
+        Deck deck = new Deck(deckId, "English", userId);
+
+        List<Card> cards = List.of(
+                new Card(idGenerator.generate(), deckId, "apple", "яблоко"),
+                new Card(idGenerator.generate(), deckId, "book", "книга"),
+                new Card(idGenerator.generate(), deckId, "house", "дом"),
+                new Card(idGenerator.generate(), deckId, "equation", "уравнение")
+        );
+
+        CardRepository cardRepository =
+                new InMemoryCardRepository(cards);
+
+        ReviewRepository reviewRepository =
+                new InMemoryReviewRepository();
+
         // Запуск консольной версии
         if (args.length > 0 && args[0].equalsIgnoreCase("console")) {
-
-            UUID deckId = idGenerator.generate();
-            UUID userId = idGenerator.generate();
-
-            Deck deck = new Deck(deckId, "English", userId);
-
-            List<Card> cards = List.of(
-                    new Card(idGenerator.generate(), deckId, "apple", "яблоко"),
-                    new Card(idGenerator.generate(), deckId, "book", "книга"),
-                    new Card(idGenerator.generate(), deckId, "house", "дом"),
-                    new Card(idGenerator.generate(), deckId, "equation", "уравнение")
-            );
-
-            CardRepository cardRepository =
-                    new InMemoryCardRepository(cards);
-
-            ReviewRepository reviewRepository =
-                    new InMemoryReviewRepository();
 
             Dialogue dialogue = new Dialogue(
                     deck,
@@ -67,26 +63,13 @@ public class RecallBotApplication {
         } else {
 
             // Запуск Telegram-версии
-            ConnectionFactory connectionFactory = new ConnectionFactory();
 
-            JdbcUserRepository userRepository =
-                    new JdbcUserRepository(connectionFactory);
-
-            JdbcDeckRepository deckRepository =
-                    new JdbcDeckRepository(connectionFactory);
-
-            JdbcCardRepository cardRepository =
-                    new JdbcCardRepository(connectionFactory);
-
-            JdbcReviewRepository reviewRepository =
-                    new JdbcReviewRepository(connectionFactory);
-
+            DeckRepository deckRepository = new InMemoryDeckRepository(List.of(deck));
             ManagerDialogue managerDialogue = new ManagerDialogue(
-                    userRepository,
+                    deck,
                     deckRepository,
                     cardRepository,
                     reviewRepository,
-                    idGenerator::generate,
                     idGenerator::generate
             );
 
