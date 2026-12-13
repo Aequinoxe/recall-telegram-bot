@@ -10,6 +10,5 @@ public interface CardRepository {
     void save(Card card);
     Optional<Card> findById(UUID id);
     List<Card> findByDeckId(UUID deckId);
-    void update(Card card);
-    void deleteById(UUID cardId);
+    void save(Card card);
 }

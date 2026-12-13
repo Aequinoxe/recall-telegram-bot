@@ -3,13 +3,15 @@ package bot.presentation.telegram;
 
 import bot.application.Dialogue;
 import bot.application.repository.CardRepository;
+import bot.application.repository.DeckRepository;
 import bot.application.repository.ReviewRepository;
+import bot.application.repository.UserRepository;
 import bot.domain.Card;
 import bot.domain.Deck;
 import bot.domain.Review;
+import bot.domain.User;
 import bot.presentation.BotMessages;
-import bot.application.repository.DeckRepository;
-import bot.infrastructure.memory.tests.InMemoryDeckRepository;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -21,15 +23,17 @@ import java.util.function.Supplier;
 
 public class ManagerDialogue {
 
-    private final Deck deck;
+    private final UserRepository userRepository;
+    private final DeckRepository deckRepository;
     private final CardRepository cardRepository;
     private final ReviewRepository reviewRepository;
+    private final Supplier<UUID> idGenerator;
     private final Supplier<UUID> reviewIdGenerator;
 
-    // Separate training session for each Telegram chat.
+    // Separate training session for each Telegram user.
     private final Map<Long, Dialogue> dialogues = new ConcurrentHashMap<>();
 
-    // Chats that have already started communicating with the bot.
+    // Users that have already started communicating with the bot.
     private final Set<Long> welcomedChats = ConcurrentHashMap.newKeySet();
 
     private final DeckRepository deckRepository;
@@ -50,20 +54,27 @@ public class ManagerDialogue {
     }
 
     public ManagerDialogue(
-            Deck deck,
+            UserRepository userRepository,
             DeckRepository deckRepository,
             CardRepository cardRepository,
             ReviewRepository reviewRepository,
+            Supplier<UUID> idGenerator,
             Supplier<UUID> reviewIdGenerator
     ) {
-        this.deck = deck;
+        this.userRepository = userRepository;
         this.deckRepository = deckRepository;
         this.cardRepository = cardRepository;
         this.reviewRepository = reviewRepository;
+        this.idGenerator = idGenerator;
         this.reviewIdGenerator = reviewIdGenerator;
     }
 
-    public String handleMessage(Long chatId, String text) {
+    public String handleMessage(
+            Long chatId,
+            Long telegramId,
+            String userName,
+            String text
+    ) {
 
         String command = text.trim().toLowerCase(Locale.ROOT);
 
@@ -71,11 +82,10 @@ public class ManagerDialogue {
         // Training does not start here.
         if (command.equals("/start")) {
 
-            welcomedChats.add(chatId);
-            if (deck != null && !activeDeckIds.containsKey(chatId)) {
-                if (deckRepository.findById(deck.getId()).isEmpty()) deckRepository.save(deck);
-                activeDeckIds.put(chatId, deck.getId());
-            }
+            registerUser(telegramId, userName);
+
+            welcomedChats.add(telegramId);
+
             return BotMessages.WELCOME
                     + "\n\n"
                     + BotMessages.TELEGRAM_HELP;
@@ -84,7 +94,7 @@ public class ManagerDialogue {
         // Help.
         if (command.equals("/help")) {
 
-            Dialogue current = dialogues.get(chatId);
+            Dialogue current = dialogues.get(telegramId);
 
             if (current != null && current.isActive()) {
                 return BotMessages.TELEGRAM_HELP
@@ -102,23 +112,34 @@ public class ManagerDialogue {
         if (command.equals("/train")) {
 
             // User must first start the bot.
-            if (!welcomedChats.contains(chatId)) {
+            if (!welcomedChats.contains(telegramId)) {
                 return BotMessages.TELEGRAM_START_REQUIRED;
             }
 
-            Dialogue current = dialogues.get(chatId);
+            Dialogue current = dialogues.get(telegramId);
 
             // Prevent accidental reset of active training.
             if (current != null && current.isActive()) {
                 return BotMessages.TELEGRAM_ALREADY_ACTIVE;
             }
 
-            // Берём выбранную пользователем колоду, или начальную
-            Deck currentDeck = activeDeckIds.containsKey(chatId)
-                    ? deckRepository.findById(activeDeckIds.get(chatId)).orElse(deck)
-                    : deck;
+            Optional<User> user = userRepository.findByTelegramId(telegramId);
+
+            if (user.isEmpty()) {
+                return BotMessages.TELEGRAM_START_REQUIRED;
+            }
+
+            List<Deck> userDecks =
+                    deckRepository.findByUserId(user.get().getId());
+
+            if (userDecks.isEmpty()) {
+                return BotMessages.NO_CARDS;
+            }
+
+            Deck userDeck = userDecks.get(0);
+
             Dialogue newDialogue = new Dialogue(
-                    currentDeck,
+                    userDeck,
                     cardRepository,
                     reviewRepository,
                     reviewIdGenerator
@@ -127,10 +148,10 @@ public class ManagerDialogue {
             Optional<Card> firstCard = newDialogue.start();
 
             if (firstCard.isPresent()) {
-                dialogues.put(chatId, newDialogue);
+                dialogues.put(telegramId, newDialogue);
                 return formatCardPrompt(firstCard.get());
             } else {
-                dialogues.remove(chatId);
+                dialogues.remove(telegramId);
                 return BotMessages.NO_CARDS;
             }
         }
@@ -138,13 +159,13 @@ public class ManagerDialogue {
         // Finish training.
         if (command.equals("/exit")) {
 
-            Dialogue removedDialogue = dialogues.remove(chatId);
+            Dialogue removedDialogue = dialogues.remove(telegramId);
 
             if (removedDialogue != null && removedDialogue.isActive()) {
                 return BotMessages.GOODBYE;
             }
 
-            if (!welcomedChats.contains(chatId)) {
+            if (!welcomedChats.contains(telegramId)) {
                 return BotMessages.TELEGRAM_START_REQUIRED;
             }
 
@@ -152,11 +173,11 @@ public class ManagerDialogue {
         }
 
         // Get the current training session.
-        Dialogue dialogue = dialogues.get(chatId);
+        Dialogue dialogue = dialogues.get(telegramId);
 
         if (dialogue == null) {
 
-            if (!welcomedChats.contains(chatId)) {
+            if (!welcomedChats.contains(telegramId)) {
                 return BotMessages.TELEGRAM_START_REQUIRED;
             }
 
@@ -169,7 +190,7 @@ public class ManagerDialogue {
             if (command.equals("/continue")) {
 
                 if (!dialogue.isActive()) {
-                    dialogues.remove(chatId, dialogue);
+                    dialogues.remove(telegramId, dialogue);
                     return BotMessages.TELEGRAM_NO_ACTIVE_TRAINING;
                 }
 
@@ -215,7 +236,7 @@ public class ManagerDialogue {
                     return formatCardPrompt(nextCard.get());
 
                 } else {
-                    dialogues.remove(chatId, dialogue);
+                    dialogues.remove(telegramId, dialogue);
                     return BotMessages.TELEGRAM_TRAINING_FINISHED;
                 }
             }
@@ -224,6 +245,62 @@ public class ManagerDialogue {
 
         } catch (IllegalStateException exception) {
             return BotMessages.INVALID_ACTION;
+        }
+    }
+
+    private void registerUser(Long telegramId, String userName) {
+
+        User user = userRepository.findByTelegramId(telegramId)
+                .orElseGet(() -> {
+                    String name = userName;
+
+                    if (name == null || name.isBlank()) {
+                        name = "Telegram user";
+                    }
+
+                    User newUser = new User(
+                            idGenerator.get(),
+                            telegramId,
+                            name
+                    );
+
+                    userRepository.save(newUser);
+
+                    return newUser;
+                });
+
+        List<Deck> userDecks =
+                deckRepository.findByUserId(user.getId());
+
+        Deck userDeck;
+
+        if (userDecks.isEmpty()) {
+
+            userDeck = new Deck(
+                    idGenerator.get(),
+                    "English",
+                    user.getId()
+            );
+
+            deckRepository.save(userDeck);
+
+        } else {
+            userDeck = userDecks.get(0);
+        }
+
+        // Add starter cards only when the user's deck is empty.
+        if (cardRepository.findByDeckId(userDeck.getId()).isEmpty()) {
+
+            List<Card> starterCards = List.of(
+                    new Card(idGenerator.get(), userDeck.getId(), "apple", "яблоко"),
+                    new Card(idGenerator.get(), userDeck.getId(), "book", "книга"),
+                    new Card(idGenerator.get(), userDeck.getId(), "house", "дом"),
+                    new Card(idGenerator.get(), userDeck.getId(), "equation", "уравнение")
+            );
+
+            for (Card card : starterCards) {
+                cardRepository.save(card);
+            }
         }
     }
 

@@ -12,7 +12,10 @@ import java.util.UUID;
 public class InMemoryDeckRepository implements DeckRepository {
 
     private final List<Deck> decks;
-
+    @Override
+    public void save(Deck deck) {
+        decks.add(deck);
+    }
     public InMemoryDeckRepository(List<Deck> decks) {
         this.decks = new ArrayList<>(decks);
     }
@@ -39,31 +42,5 @@ public class InMemoryDeckRepository implements DeckRepository {
         }
 
         return result;
-    }
-
-    @Override
-    public void save(Deck deck)
-    {
-        deleteById(deck.getId());
-        decks.add(deck);
-    }
-
-    @Override
-    public void update(Deck deck)
-    {
-        for (int i = 0; i< decks.size(); i++)
-        {
-            if (decks.get(i).getId().equals(deck.getId()))
-            {
-                decks.set(i, deck);
-                return;
-            }
-        }
-    }
-
-    @Override
-    public void deleteById(UUID deckId)
-    {
-        decks.removeIf(d -> d.getId().equals(deckId));
     }
 }

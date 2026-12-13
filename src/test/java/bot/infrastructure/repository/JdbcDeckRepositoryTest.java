@@ -62,4 +62,23 @@ class JdbcDeckRepositoryTest extends JdbcRepositoryTestSupport {
 
         assertTrue(repository.findByUserId(userId).isEmpty());
     }
+
+    @Test
+    void saveAndFindByIdShouldWork() throws SQLException {
+        UUID userId = UUID.randomUUID();
+        UUID deckId = UUID.randomUUID();
+
+        insertUser(userId);
+
+        Deck deck = new Deck(deckId, "English", userId);
+
+        repository.save(deck);
+
+        Deck savedDeck = repository.findById(deckId).orElseThrow();
+
+        assertEquals(deckId, savedDeck.getId());
+        assertEquals(userId, savedDeck.getUserId());
+        assertEquals("English", savedDeck.getName());
+    }
+
 }
