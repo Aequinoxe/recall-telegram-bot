@@ -75,4 +75,58 @@ public class JdbcDeckRepository implements DeckRepository {
 
         return decks;
     }
+
+    @Override
+    public void save(Deck deck) {
+        String sql = "INSERT INTO decks (id, user_id, name) VALUES (?, ?, ?)";
+
+// try-with-resources автоматически закроет соединение и запрос после выполнения
+        try (Connection connection = connectionFactory.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            // Подставляем значения из объекта Deck на место ?
+            statement.setObject(1, deck.getId());
+            statement.setObject(2, deck.getUserId());
+            statement.setString(3, deck.getName());
+
+            // Выполняем запрос на изменение данных в БД
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to save deck", e);
+        }
+    }
+
+    @Override
+    public void update(Deck deck) {
+        //меняем name у коллоды с id
+        String sql = "UPDATE decks SET name = ? WHERE id = ?";
+
+        try (Connection connection = connectionFactory.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, deck.getName()); // Новое название колоды
+            statement.setObject(2, deck.getId()); // ID обновляемой колоды
+
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to update deck", e);
+        }
+    }
+
+    @Override
+    public void deleteById(UUID deckId) {
+        // Удаляем колоду по её ID
+        String sql = "DELETE FROM decks WHERE id = ?";
+
+        try (Connection connection = connectionFactory.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setObject(1, deckId); // ID удаляемой колоды
+
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to delete deck", e);
+        }
+    }
+
 }
