@@ -6,6 +6,7 @@ import bot.infrastructure.memory.InMemoryCardRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -122,5 +123,91 @@ class InMemoryCardRepositoryTest {
 
         assertEquals(1, secondResult.size());
         assertSame(apple, secondResult.get(0));
+    }
+
+    @Test
+    @DisplayName("Should return only new and due cards")
+    void shouldFindDueCardsByDeckId() {
+
+        UUID deckId = UUID.randomUUID();
+        UUID anotherDeckId = UUID.randomUUID();
+
+        Instant now = Instant.parse("2026-12-14T10:00:00Z");
+
+        Card newCard = new Card(
+                UUID.randomUUID(), deckId, "apple", "яблоко"
+        );
+
+        Card overdueCard = new Card(
+                UUID.randomUUID(), deckId, "book", "книга"
+        );
+        overdueCard.setNextReviewAt(now.minusSeconds(3600));
+
+        Card dueNowCard = new Card(
+                UUID.randomUUID(), deckId, "house", "дом"
+        );
+        dueNowCard.setNextReviewAt(now);
+
+        Card futureCard = new Card(
+                UUID.randomUUID(), deckId, "car", "машина"
+        );
+        futureCard.setNextReviewAt(now.plusSeconds(3600));
+
+        Card anotherDeckCard = new Card(
+                UUID.randomUUID(), anotherDeckId, "tree", "дерево"
+        );
+
+        InMemoryCardRepository repository = new InMemoryCardRepository(
+                List.of(newCard, overdueCard, dueNowCard, futureCard, anotherDeckCard)
+        );
+
+        List<Card> result = repository.findDueByDeckId(deckId, now);
+
+        assertEquals(3, result.size());
+        assertSame(newCard, result.get(0));
+        assertSame(overdueCard, result.get(1));
+        assertSame(dueNowCard, result.get(2));
+    }
+
+    @Test
+    @DisplayName("Should return an empty list when no cards are due")
+    void shouldReturnEmptyListWhenNoCardsAreDue() {
+
+        UUID deckId = UUID.randomUUID();
+
+        Instant now = Instant.now();
+
+        Card futureCard = new Card(
+                UUID.randomUUID(), deckId, "book", "книга"
+        );
+        futureCard.setNextReviewAt(now.plusSeconds(3600));
+
+        InMemoryCardRepository repository =
+                new InMemoryCardRepository(List.of(futureCard));
+
+        List<Card> result = repository.findDueByDeckId(deckId, now);
+
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should not return due cards belonging to another deck")
+    void shouldNotReturnDueCardsFromAnotherDeck() {
+
+        UUID deckId = UUID.randomUUID();
+        UUID anotherDeckId = UUID.randomUUID();
+
+        Instant now = Instant.now();
+
+        Card card = new Card(
+                UUID.randomUUID(), anotherDeckId, "apple", "яблоко"
+        );
+
+        InMemoryCardRepository repository =
+                new InMemoryCardRepository(List.of(card));
+
+        List<Card> result = repository.findDueByDeckId(deckId, now);
+
+        assertTrue(result.isEmpty());
     }
 }

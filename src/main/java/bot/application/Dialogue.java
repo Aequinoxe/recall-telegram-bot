@@ -1,4 +1,3 @@
-
 package bot.application;
 
 import bot.application.repository.CardRepository;
@@ -14,14 +13,23 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public class Dialogue {
+
     //saving the results of the repetition
     private final ReviewRepository reviewRepository;
+    private final CardRepository cardRepository;
+
     //generation of Review record IDs
     private final Supplier<UUID> reviewIdGenerator;
+
     //list of cards
-    private final List<Card> cards;
+    private List<Card> cards;
+
+    private final UUID deckId;
+    private final SpacedRepetitionService spacedRepetitionService;
+
     private DialogueState currentState =
             DialogueState.NOT_STARTED;
+
     //the card that the user is currently studying
     private Card currentCard;
     private int currentCardIndex = 0;
@@ -40,8 +48,10 @@ public class Dialogue {
             Supplier<UUID> reviewIdGenerator
     ) {
         this.reviewRepository = reviewRepository;
+        this.cardRepository = cardRepository;
         this.reviewIdGenerator = reviewIdGenerator;
-        this.cards = cardRepository.findByDeckId(deck.getId());
+        this.deckId = deck.getId();
+        this.spacedRepetitionService = new SpacedRepetitionService();
     }
 
     public boolean isActive() {
@@ -55,38 +65,58 @@ public class Dialogue {
     public Optional<Card> getCurrentCard() {
         return Optional.ofNullable(currentCard);
     }
+
     //It is being verified that the training session has not yet begun
     //Optional<Card> - because the deck might be empty
     public Optional<Card> start() {
         if (currentState != DialogueState.NOT_STARTED) {
             throw new IllegalStateException("Сессия уже началась");
         }
+
+        cards = cardRepository.findDueByDeckId(deckId, Instant.now());
+
         return toNextCard();
     }
+
     //It is verified that the card is allowed to be turned over.
     public String flipCard() {
         if (currentState != DialogueState.WAITING_FOR_FLIP) {
             throw new IllegalStateException("Сейчас нельзя перевернуть карточку");
         }
+
         currentState = DialogueState.WAITING_FOR_GRADE;
         return currentCard.getBack();
     }
+
     //It is verified that the answer is already open.
     public Optional<Card> processGrade(Review.ReviewResult result) {
         if (currentState != DialogueState.WAITING_FOR_GRADE) {
             throw new IllegalStateException("Сначала необходимо открыть ответ");
         }
+
         if (result == null) {
             throw new IllegalArgumentException("Оценка не может быть null");
         }
+
+        Instant reviewedAt = Instant.now();
+
         Review review = new Review(
                 reviewIdGenerator.get(),
                 currentCard.getId(),
                 result,
-                Instant.now()
+                reviewedAt
         );
 
+        spacedRepetitionService.processReview(
+                currentCard,
+                result,
+                reviewedAt
+        );
+
+        cardRepository.update(currentCard);
+
         reviewRepository.save(review);
+
         return toNextCard();
     }
 

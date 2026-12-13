@@ -1,4 +1,3 @@
-
 package bot.application;
 
 import bot.application.repository.ReviewRepository;
@@ -9,6 +8,7 @@ import bot.infrastructure.memory.InMemoryCardRepository;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +32,21 @@ class DialogueTest {
         }
     }
 
+    private static class RecordingCardRepository extends InMemoryCardRepository {
+
+        private final List<Card> updatedCards = new ArrayList<>();
+
+        public RecordingCardRepository(List<Card> cards) {
+            super(cards);
+        }
+
+        @Override
+        public void update(Card card) {
+            updatedCards.add(card);
+            super.update(card);
+        }
+    }
+
     private List<Card> createCards() {
         return List.of(
                 new Card(UUID.randomUUID(), deckId, "apple", "яблоко"),
@@ -44,14 +59,21 @@ class DialogueTest {
             List<Card> cards,
             RecordingReviewRepository reviewRepository
     ) {
+        InMemoryCardRepository cardRepository =
+                new InMemoryCardRepository(cards);
+
+        return createDialogue(cardRepository, reviewRepository);
+    }
+
+    private Dialogue createDialogue(
+            InMemoryCardRepository cardRepository,
+            RecordingReviewRepository reviewRepository
+    ) {
         Deck deck = new Deck(
                 deckId,
                 "English",
                 UUID.randomUUID()
         );
-
-        InMemoryCardRepository cardRepository =
-                new InMemoryCardRepository(cards);
 
         IdGenerator idGenerator = new IdGenerator();
 
@@ -312,5 +334,206 @@ class DialogueTest {
         }
 
         assertEquals(4, repository.savedReviews.size());
+    }
+
+    @Test
+    void shouldSaveCardProgressAndReviewAfterGrade() {
+        Card card = createCards().get(0);
+
+        RecordingCardRepository cardRepository =
+                new RecordingCardRepository(List.of(card));
+
+        RecordingReviewRepository reviewRepository =
+                new RecordingReviewRepository();
+
+        Dialogue dialogue = createDialogue(cardRepository, reviewRepository);
+
+        dialogue.start();
+        dialogue.flipCard();
+
+        Instant beforeReview = Instant.now();
+
+        dialogue.processGrade(Review.ReviewResult.GOOD);
+
+        Instant afterReview = Instant.now();
+
+        assertEquals(1, cardRepository.updatedCards.size());
+        assertEquals(1, reviewRepository.savedReviews.size());
+
+        Card updatedCard = cardRepository.findById(card.getId()).orElseThrow();
+
+        assertEquals(Card.CardState.LEARNING, updatedCard.getCardState());
+        assertEquals(Card.LearningStep.SECOND, updatedCard.getLearningStep());
+
+        assertEquals(0, updatedCard.getIntervalDays());
+        assertEquals(0, updatedCard.getRepetitions());
+
+        assertScheduledAt(
+                updatedCard.getNextReviewAt(),
+                beforeReview,
+                afterReview,
+                Duration.ofMinutes(10)
+        );
+
+        Review savedReview = reviewRepository.savedReviews.get(0);
+
+        assertEquals(card.getId(), savedReview.getCardId());
+        assertEquals(Review.ReviewResult.GOOD, savedReview.getResult());
+    }
+
+    @Test
+    void shouldScheduleNewCardForAgainAfterFiveMinutes() {
+        Card card = createCards().get(0);
+
+        RecordingCardRepository cardRepository =
+                new RecordingCardRepository(List.of(card));
+
+        RecordingReviewRepository reviewRepository =
+                new RecordingReviewRepository();
+
+        Dialogue dialogue = createDialogue(cardRepository, reviewRepository);
+
+        dialogue.start();
+        dialogue.flipCard();
+
+        Instant beforeReview = Instant.now();
+
+        dialogue.processGrade(Review.ReviewResult.AGAIN);
+
+        Instant afterReview = Instant.now();
+
+        assertEquals(Card.CardState.LEARNING, card.getCardState());
+        assertEquals(Card.LearningStep.FIRST, card.getLearningStep());
+
+        assertScheduledAt(
+                card.getNextReviewAt(),
+                beforeReview,
+                afterReview,
+                Duration.ofMinutes(5)
+        );
+
+        assertEquals(1, cardRepository.updatedCards.size());
+    }
+
+    @Test
+    void shouldKeepFirstLearningStepAfterHard() {
+        Card card = createCards().get(0);
+
+        RecordingCardRepository cardRepository =
+                new RecordingCardRepository(List.of(card));
+
+        RecordingReviewRepository reviewRepository =
+                new RecordingReviewRepository();
+
+        Dialogue dialogue = createDialogue(cardRepository, reviewRepository);
+
+        dialogue.start();
+        dialogue.flipCard();
+
+        Instant beforeReview = Instant.now();
+
+        dialogue.processGrade(Review.ReviewResult.HARD);
+
+        Instant afterReview = Instant.now();
+
+        assertEquals(Card.CardState.LEARNING, card.getCardState());
+        assertEquals(Card.LearningStep.FIRST, card.getLearningStep());
+
+        assertScheduledAt(
+                card.getNextReviewAt(),
+                beforeReview,
+                afterReview,
+                Duration.ofMinutes(5)
+        );
+    }
+
+    @Test
+    void shouldGraduateNewCardAfterEasy() {
+        Card card = createCards().get(0);
+
+        RecordingCardRepository cardRepository =
+                new RecordingCardRepository(List.of(card));
+
+        RecordingReviewRepository reviewRepository =
+                new RecordingReviewRepository();
+
+        Dialogue dialogue = createDialogue(cardRepository, reviewRepository);
+
+        dialogue.start();
+        dialogue.flipCard();
+
+        Instant beforeReview = Instant.now();
+
+        dialogue.processGrade(Review.ReviewResult.EASY);
+
+        Instant afterReview = Instant.now();
+
+        assertEquals(Card.CardState.REVIEW, card.getCardState());
+        assertEquals(4, card.getIntervalDays());
+        assertEquals(1, card.getRepetitions());
+
+        assertScheduledAt(
+                card.getNextReviewAt(),
+                beforeReview,
+                afterReview,
+                Duration.ofDays(4)
+        );
+    }
+
+    @Test
+    void shouldMoveReviewCardToRelearningAfterAgain() {
+        Card card = createCards().get(0);
+
+        card.setCardState(Card.CardState.REVIEW);
+        card.setIntervalDays(10);
+        card.setRepetitions(2);
+        card.setNextReviewAt(Instant.now().minusSeconds(60));
+
+        RecordingCardRepository cardRepository =
+                new RecordingCardRepository(List.of(card));
+
+        RecordingReviewRepository reviewRepository =
+                new RecordingReviewRepository();
+
+        Dialogue dialogue = createDialogue(cardRepository, reviewRepository);
+
+        dialogue.start();
+        dialogue.flipCard();
+
+        Instant beforeReview = Instant.now();
+
+        dialogue.processGrade(Review.ReviewResult.AGAIN);
+
+        Instant afterReview = Instant.now();
+
+        assertEquals(Card.CardState.RELEARNING, card.getCardState());
+        assertEquals(Card.LearningStep.FIRST, card.getLearningStep());
+
+        assertEquals(0, card.getIntervalDays());
+        assertEquals(0, card.getRepetitions());
+
+        assertScheduledAt(
+                card.getNextReviewAt(),
+                beforeReview,
+                afterReview,
+                Duration.ofMinutes(5)
+        );
+    }
+
+    private void assertScheduledAt(
+            Instant scheduledAt,
+            Instant beforeReview,
+            Instant afterReview,
+            Duration expectedDelay
+    ) {
+        assertNotNull(scheduledAt);
+
+        assertFalse(
+                scheduledAt.isBefore(beforeReview.plus(expectedDelay))
+        );
+
+        assertFalse(
+                scheduledAt.isAfter(afterReview.plus(expectedDelay))
+        );
     }
 }

@@ -334,7 +334,7 @@ class ManagerDialogueTest {
     }
 
     @Test
-    void shouldAllowNewTrainingAfterFinishingPreviousOne() {
+    void shouldNotRepeatCardBeforeDueDate() {
         List<Card> cards = List.of(
                 new Card(
                         UUID.randomUUID(),
@@ -356,7 +356,7 @@ class ManagerDialogueTest {
 
         String newTraining = send(manager, 100L, "/train");
 
-        assertTrue(newTraining.contains("apple"));
+        assertEquals(BotMessages.NO_CARDS, newTraining);
     }
 
     @Test

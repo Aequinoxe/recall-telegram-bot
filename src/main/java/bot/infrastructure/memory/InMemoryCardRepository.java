@@ -3,6 +3,7 @@ package bot.infrastructure.memory;
 import bot.application.repository.CardRepository;
 import bot.domain.Card;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -34,6 +35,22 @@ public class InMemoryCardRepository implements CardRepository {
 
         for (Card card : cards) {
             if (card.getDeckId().equals(deckId)) {
+                result.add(card);
+            }
+        }
+
+        return result;
+    }
+
+    @Override
+    public List<Card> findDueByDeckId(UUID deckId, Instant now) {
+        List<Card> result = new ArrayList<>();
+
+        for (Card card : cards) {
+            Instant nextReviewAt = card.getNextReviewAt();
+
+            if (card.getDeckId().equals(deckId)
+                    && (nextReviewAt == null || !nextReviewAt.isAfter(now))) {
                 result.add(card);
             }
         }
