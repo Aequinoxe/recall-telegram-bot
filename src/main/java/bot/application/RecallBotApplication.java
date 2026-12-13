@@ -2,6 +2,7 @@
 package bot.application;
 
 import bot.application.repository.CardRepository;
+import bot.application.repository.DeckRepository;
 import bot.application.repository.ReviewRepository;
 import bot.domain.Card;
 import bot.domain.Deck;

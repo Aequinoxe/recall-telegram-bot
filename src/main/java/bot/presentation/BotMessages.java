@@ -111,13 +111,27 @@ public final class BotMessages {
                3/GOOD — вспомнил.
                4/EASY — легко.
 
-            Команды:
+            Команды тренировки:
             /start — приветствие и справка.
             /train — начать тренировку.
             /flip — открыть ответ.
             /help — показать эту справку.
             /continue — продолжить работу.
             /exit — завершить тренировку.
+            
+            Управление колодами:
+            /decks — список ваших колод.
+            /selectdeck <номер> — выбрать колоду.
+            /newdeck — создать новую колоду.
+            /renamedeck — переименовать текущую колоду.
+            /deletedeck — удалить текущую колоду.
+
+            Управление карточками:
+            /cards — карточки текущей колоды.
+            /addcard — добавить карточку.
+            /editcard <номер> — изменить карточку.
+            /deletecard <номер> — удалить карточку.
+            /cancel — отменить текущий ввод.
             """;
 
     public static final String TELEGRAM_CARD_PROMPT =
@@ -153,6 +167,59 @@ public final class BotMessages {
 
     public static final String TELEGRAM_TRAINING_FINISHED =
             TRAINING_FINISHED + "\nВведи /train, чтобы пройти еще раз.";
+
+    // Сообщения управления колодами и карточками
+
+    public static final String DECKS_EMPTY =
+            "У вас пока нет ни одной колоды. Создайте новую командой /newdeck.";
+
+    public static final String DECK_ASK_NAME =
+            "Введите название новой колоды (или /cancel для отмены):";
+
+    public static final String DECK_CREATED =
+            "Колода «%s» создана и выбрана текущей!";
+
+    public static final String DECK_ASK_NEW_NAME =
+            "Введите новое название для текущей колоды (или /cancel):";
+
+    public static final String DECK_RENAMED =
+            "Колода переименована в «%s».";
+
+    public static final String DECK_DELETED =
+            "Текущая колода удалена.";
+
+    public static final String DECK_NOT_SELECTED =
+            "Сначала выберите или создайте колоду (/decks или /newdeck).";
+
+    public static final String DECK_SELECTED =
+            "Выбрана колода «%s».";
+
+    public static final String CARDS_EMPTY =
+            "В этой колоде пока нет карточек. Добавьте первую командой /addcard.";
+
+    public static final String CARD_ASK_FRONT =
+            "Введите слово или вопрос для лицевой стороны карточки (или /cancel):";
+
+    public static final String CARD_ASK_BACK =
+            "Теперь введите перевод или ответ для обратной стороны:";
+
+    public static final String CARD_ADDED =
+            "Карточка «%s — %s» добавлена в колоду!";
+
+    public static final String CARD_UPDATED =
+            "Карточка обновлена: «%s — %s».";
+
+    public static final String CARD_DELETED =
+            "Карточка удалена.";
+
+    public static final String INVALID_INDEX =
+            "Неверный номер. Посмотрите список через /decks или /cards.";
+
+    public static final String ACTION_CANCELLED =
+            "Действие отменено.";
+
+    public static final String FINISH_TRAINING_FIRST =
+            "Сначала завершите текущую тренировку командой /exit.";
 
     private BotMessages() {
     }
