@@ -11,5 +11,6 @@ public interface DeckRepository {
     void save(Deck deck);
     Optional<Deck> findById(UUID id);
     List<Deck> findByUserId(UUID userId);
-    void save(Deck deck);
+    void update(Deck deck);
+    void deleteById(UUID deckId);
 }
