@@ -2,10 +2,12 @@
 package bot.application;
 
 import bot.application.repository.CardRepository;
+import bot.application.repository.DeckRepository;
 import bot.application.repository.ReviewRepository;
 import bot.domain.Card;
 import bot.domain.Deck;
 import bot.infrastructure.memory.tests.InMemoryCardRepository;
+import bot.infrastructure.memory.tests.InMemoryDeckRepository;
 import bot.infrastructure.memory.tests.InMemoryReviewRepository;
 import bot.presentation.console.Console;
 import bot.presentation.telegram.ManagerDialogue;
@@ -61,8 +63,11 @@ public class RecallBotApplication {
         } else {
 
             // Запуск Telegram-версии
+
+            DeckRepository deckRepository = new InMemoryDeckRepository(List.of(deck));
             ManagerDialogue managerDialogue = new ManagerDialogue(
                     deck,
+                    deckRepository,
                     cardRepository,
                     reviewRepository,
                     idGenerator::generate
