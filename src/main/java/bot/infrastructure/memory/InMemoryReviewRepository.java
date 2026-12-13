@@ -1,4 +1,4 @@
-package bot.infrastructure.memory.tests;
+package bot.infrastructure.memory;
 
 import bot.application.repository.ReviewRepository;
 import bot.domain.Review;

@@ -1,5 +1,4 @@
-
-package bot.infrastructure.memory.tests;
+package bot.infrastructure.memory;
 
 import bot.application.repository.DeckRepository;
 import bot.domain.Deck;
@@ -12,12 +11,14 @@ import java.util.UUID;
 public class InMemoryDeckRepository implements DeckRepository {
 
     private final List<Deck> decks;
+
+    public InMemoryDeckRepository(List<Deck> decks) {
+        this.decks = new ArrayList<>(decks);
+    }
+
     @Override
     public void save(Deck deck) {
         decks.add(deck);
-    }
-    public InMemoryDeckRepository(List<Deck> decks) {
-        this.decks = new ArrayList<>(decks);
     }
 
     @Override
@@ -28,6 +29,7 @@ public class InMemoryDeckRepository implements DeckRepository {
                 return Optional.of(deck);
             }
         }
+
         return Optional.empty();
     }
 
@@ -45,19 +47,9 @@ public class InMemoryDeckRepository implements DeckRepository {
     }
 
     @Override
-    public void save(Deck deck)
-    {
-        deleteById(deck.getId());
-        decks.add(deck);
-    }
-
-    @Override
-    public void update(Deck deck)
-    {
-        for (int i = 0; i< decks.size(); i++)
-        {
-            if (decks.get(i).getId().equals(deck.getId()))
-            {
+    public void update(Deck deck) {
+        for (int i = 0; i < decks.size(); i++) {
+            if (decks.get(i).getId().equals(deck.getId())) {
                 decks.set(i, deck);
                 return;
             }
@@ -65,8 +57,7 @@ public class InMemoryDeckRepository implements DeckRepository {
     }
 
     @Override
-    public void deleteById(UUID deckId)
-    {
+    public void deleteById(UUID deckId) {
         decks.removeIf(d -> d.getId().equals(deckId));
     }
 }
