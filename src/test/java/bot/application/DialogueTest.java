@@ -5,7 +5,7 @@ import bot.application.repository.ReviewRepository;
 import bot.domain.Card;
 import bot.domain.Deck;
 import bot.domain.Review;
-import bot.infrastructure.memory.tests.InMemoryCardRepository;
+import bot.infrastructure.memory.InMemoryCardRepository;
 
 import org.junit.jupiter.api.Test;
 
