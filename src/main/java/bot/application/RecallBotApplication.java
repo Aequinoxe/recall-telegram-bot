@@ -1,18 +1,15 @@
-
 package bot.application;
 
 import bot.application.repository.CardRepository;
 import bot.application.repository.DeckRepository;
 import bot.application.repository.ReviewRepository;
+import bot.application.repository.UserRepository;
 import bot.domain.Card;
 import bot.domain.Deck;
-import bot.infrastructure.database.ConnectionFactory;
-import bot.infrastructure.memory.tests.InMemoryCardRepository;
-import bot.infrastructure.memory.tests.InMemoryReviewRepository;
-import bot.infrastructure.repository.JdbcCardRepository;
-import bot.infrastructure.repository.JdbcDeckRepository;
-import bot.infrastructure.repository.JdbcReviewRepository;
-import bot.infrastructure.repository.JdbcUserRepository;
+import bot.infrastructure.memory.InMemoryUserRepository;
+import bot.infrastructure.memory.InMemoryCardRepository;
+import bot.infrastructure.memory.InMemoryDeckRepository;
+import bot.infrastructure.memory.InMemoryReviewRepository;
 import bot.presentation.console.Console;
 import bot.presentation.telegram.ManagerDialogue;
 import bot.presentation.telegram.TelegramBot;
@@ -67,19 +64,18 @@ public class RecallBotApplication {
         } else {
 
             // Запуск Telegram-версии
-            ConnectionFactory connectionFactory = new ConnectionFactory();
 
-            JdbcUserRepository userRepository =
-                    new JdbcUserRepository(connectionFactory);
+            UserRepository userRepository =
+                    new InMemoryUserRepository();
 
-            JdbcDeckRepository deckRepository =
-                    new JdbcDeckRepository(connectionFactory);
+            DeckRepository deckRepository =
+                    new InMemoryDeckRepository(List.of());
 
-            JdbcCardRepository cardRepository =
-                    new JdbcCardRepository(connectionFactory);
+            CardRepository cardRepository =
+                    new InMemoryCardRepository(List.of());
 
-            JdbcReviewRepository reviewRepository =
-                    new JdbcReviewRepository(connectionFactory);
+            ReviewRepository reviewRepository =
+                    new InMemoryReviewRepository();
 
             ManagerDialogue managerDialogue = new ManagerDialogue(
                     userRepository,

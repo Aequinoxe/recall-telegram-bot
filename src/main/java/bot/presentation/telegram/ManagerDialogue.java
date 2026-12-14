@@ -1,4 +1,3 @@
-
 package bot.presentation.telegram;
 
 import bot.application.Dialogue;
@@ -36,22 +35,8 @@ public class ManagerDialogue {
     // Users that have already started communicating with the bot.
     private final Set<Long> welcomedChats = ConcurrentHashMap.newKeySet();
 
-    private final DeckRepository deckRepository;
     private final Map<Long, UUID> activeDeckIds = new ConcurrentHashMap<>();
     private final Map<Long, String[]> pendingInputs = new ConcurrentHashMap<>();
-
-    public ManagerDialogue(
-            Deck deck,
-            CardRepository cardRepository,
-            ReviewRepository reviewRepository,
-            Supplier<UUID> reviewIdGenerator
-    ) {
-        this.deck = deck;
-        this.cardRepository = cardRepository;
-        this.deckRepository = new InMemoryDeckRepository(List.of(deck));
-        this.reviewRepository = reviewRepository;
-        this.reviewIdGenerator = reviewIdGenerator;
-    }
 
     public ManagerDialogue(
             UserRepository userRepository,
@@ -104,10 +89,11 @@ public class ManagerDialogue {
             return BotMessages.TELEGRAM_HELP;
         }
 
-        String contentResponse = handleContentManagement(chatId, text.trim(), command);
+        String contentResponse = handleContentManagement(telegramId, text.trim(), command);
         if (contentResponse != null) {
             return contentResponse;
         }
+
         // Start training.
         if (command.equals("/train")) {
 
@@ -136,7 +122,19 @@ public class ManagerDialogue {
                 return BotMessages.NO_CARDS;
             }
 
-            Deck userDeck = userDecks.get(0);
+            UUID activeDeckId = activeDeckIds.get(telegramId);
+
+            Optional<Deck> activeDeckOptional = activeDeckId == null
+                    ? Optional.empty()
+                    : deckRepository.findById(activeDeckId);
+
+            if (activeDeckOptional.isEmpty()) {
+                Deck firstDeck = userDecks.get(0);
+                activeDeckIds.put(telegramId, firstDeck.getId());
+                activeDeckOptional = Optional.of(firstDeck);
+            }
+
+            Deck userDeck = activeDeckOptional.get();
 
             Dialogue newDialogue = new Dialogue(
                     userDeck,
@@ -288,6 +286,8 @@ public class ManagerDialogue {
             userDeck = userDecks.get(0);
         }
 
+        activeDeckIds.put(telegramId, userDeck.getId());
+
         // Add starter cards only when the user's deck is empty.
         if (cardRepository.findByDeckId(userDeck.getId()).isEmpty()) {
 
@@ -308,29 +308,41 @@ public class ManagerDialogue {
         return BotMessages.TELEGRAM_CARD_PROMPT.formatted(card.getFront());
     }
 
-    private String handleContentManagement(Long chatId, String rawText, String command) {
-        if (!welcomedChats.contains(chatId)) {
+    private String handleContentManagement(Long telegramId, String rawText, String command) {
+        if (!welcomedChats.contains(telegramId)) {
             return null;
         }
-        UUID userId = deck != null ? deck.getUserId() : UUID.nameUUIDFromBytes(("chat-" + chatId).getBytes());
+
+        Optional<User> user = userRepository.findByTelegramId(telegramId);
+
+        if (user.isEmpty()) {
+            return BotMessages.TELEGRAM_START_REQUIRED;
+        }
+
+        UUID userId = user.get().getId();
 
         if (command.equals("/cancel")) {
-            pendingInputs.remove(chatId);
+            pendingInputs.remove(telegramId);
             return BotMessages.ACTION_CANCELLED;
         }
 
         // Пошаговый ввод (массив: [0] = тип шага, [1] = tempFront или targetCardId)
-        String[] pending = pendingInputs.get(chatId);
+        String[] pending = pendingInputs.get(telegramId);
+
         if (pending != null) {
-            pendingInputs.remove(chatId);
-            UUID activeDeckId = activeDeckIds.get(chatId);
-            Optional<Deck> deckOpt = activeDeckId == null ? Optional.empty() : deckRepository.findById(activeDeckId);
+            pendingInputs.remove(telegramId);
+
+            UUID activeDeckId = activeDeckIds.get(telegramId);
+
+            Optional<Deck> deckOpt = activeDeckId == null
+                    ? Optional.empty()
+                    : deckRepository.findById(activeDeckId);
 
             return switch (pending[0]) {
                 case "NEW_DECK" -> {
-                    Deck newDeck = new Deck(reviewIdGenerator.get(), rawText, userId);
+                    Deck newDeck = new Deck(idGenerator.get(), rawText, userId);
                     deckRepository.save(newDeck);
-                    activeDeckIds.put(chatId, newDeck.getId());
+                    activeDeckIds.put(telegramId, newDeck.getId());
                     yield BotMessages.DECK_CREATED.formatted(newDeck.getName());
                 }
                 case "RENAME_DECK" -> {
@@ -341,17 +353,17 @@ public class ManagerDialogue {
                     yield BotMessages.DECK_RENAMED.formatted(d.getName());
                 }
                 case "ADD_FRONT" -> {
-                    pendingInputs.put(chatId, new String[]{"ADD_BACK", rawText});
+                    pendingInputs.put(telegramId, new String[]{"ADD_BACK", rawText});
                     yield BotMessages.CARD_ASK_BACK;
                 }
                 case "ADD_BACK" -> {
                     if (deckOpt.isEmpty()) yield BotMessages.DECK_NOT_SELECTED;
-                    Card c = new Card(reviewIdGenerator.get(), deckOpt.get().getId(), pending[1], rawText);
+                    Card c = new Card(idGenerator.get(), deckOpt.get().getId(), pending[1], rawText);
                     cardRepository.save(c);
                     yield BotMessages.CARD_ADDED.formatted(c.getFront(), c.getBack());
                 }
                 case "EDIT_FRONT" -> {
-                    pendingInputs.put(chatId, new String[]{"EDIT_BACK", pending[1], rawText});
+                    pendingInputs.put(telegramId, new String[]{"EDIT_BACK", pending[1], rawText});
                     yield BotMessages.CARD_ASK_BACK;
                 }
                 case "EDIT_BACK" -> {
@@ -369,94 +381,169 @@ public class ManagerDialogue {
 
         if (command.equals("/decks")) {
             List<Deck> list = deckRepository.findByUserId(userId);
-            if (list.isEmpty()) return BotMessages.DECKS_EMPTY;
-            UUID cur = activeDeckIds.get(chatId);
+
+            if (list.isEmpty()) {
+                return BotMessages.DECKS_EMPTY;
+            }
+
+            UUID cur = activeDeckIds.get(telegramId);
             StringBuilder sb = new StringBuilder("Ваши колоды:\n");
+
             for (int i = 0; i < list.size(); i++) {
                 Deck d = list.get(i);
-                sb.append(i + 1).append(". ").append(d.getName())
-                        .append(d.getId().equals(cur) ? " [текущая]" : "").append("\n");
+
+                sb.append(i + 1)
+                        .append(". ")
+                        .append(d.getName())
+                        .append(d.getId().equals(cur) ? " [текущая]" : "")
+                        .append("\n");
             }
+
             return sb.append("\nВыбрать колоду: /selectdeck <номер>").toString();
         }
 
         if (command.startsWith("/selectdeck")) {
             List<Deck> list = deckRepository.findByUserId(userId);
             String[] p = rawText.split("\\s+");
-            if (p.length < 2) return BotMessages.INVALID_INDEX;
+
+            if (p.length < 2) {
+                return BotMessages.INVALID_INDEX;
+            }
+
             try {
                 int idx = Integer.parseInt(p[1]);
-                if (idx < 1 || idx > list.size()) return BotMessages.INVALID_INDEX;
+
+                if (idx < 1 || idx > list.size()) {
+                    return BotMessages.INVALID_INDEX;
+                }
+
                 Deck sel = list.get(idx - 1);
-                activeDeckIds.put(chatId, sel.getId());
+                activeDeckIds.put(telegramId, sel.getId());
+
                 return BotMessages.DECK_SELECTED.formatted(sel.getName());
+
             } catch (NumberFormatException e) {
                 return BotMessages.INVALID_INDEX;
             }
         }
 
         if (command.equals("/newdeck")) {
-            pendingInputs.put(chatId, new String[]{"NEW_DECK"});
+            pendingInputs.put(telegramId, new String[]{"NEW_DECK"});
             return BotMessages.DECK_ASK_NAME;
         }
 
-        UUID activeDeckId = activeDeckIds.get(chatId);
-        Optional<Deck> deckOpt = activeDeckId == null ? Optional.empty() : deckRepository.findById(activeDeckId);
+        UUID activeDeckId = activeDeckIds.get(telegramId);
+
+        Optional<Deck> activeDeckOptional = activeDeckId == null
+                ? Optional.empty()
+                : deckRepository.findById(activeDeckId);
 
         if (command.equals("/renamedeck")) {
-            if (deckOpt.isEmpty()) return BotMessages.DECK_NOT_SELECTED;
-            pendingInputs.put(chatId, new String[]{"RENAME_DECK"});
+            if (activeDeckOptional.isEmpty()) {
+                return BotMessages.DECK_NOT_SELECTED;
+            }
+
+            pendingInputs.put(telegramId, new String[]{"RENAME_DECK"});
             return BotMessages.DECK_ASK_NEW_NAME;
         }
 
         if (command.equals("/deletedeck")) {
-            if (deckOpt.isEmpty()) return BotMessages.DECK_NOT_SELECTED;
-            deckRepository.deleteById(deckOpt.get().getId());
-            activeDeckIds.remove(chatId);
-            List<Deck> rest = deckRepository.findByUserId(userId);
-            if (!rest.isEmpty()) activeDeckIds.put(chatId, rest.get(0).getId());
+            if (activeDeckOptional.isEmpty()) {
+                return BotMessages.DECK_NOT_SELECTED;
+            }
+
+            deckRepository.deleteById(activeDeckOptional.get().getId());
+            activeDeckIds.remove(telegramId);
+
+            List<Deck> remainingDecks = deckRepository.findByUserId(userId);
+
+            if (!remainingDecks.isEmpty()) {
+                activeDeckIds.put(telegramId, remainingDecks.get(0).getId());
+            }
+
             return BotMessages.DECK_DELETED;
         }
 
         if (command.equals("/cards")) {
-            if (deckOpt.isEmpty()) return BotMessages.DECK_NOT_SELECTED;
-            List<Card> cards = cardRepository.findByDeckId(deckOpt.get().getId());
-            if (cards.isEmpty()) return BotMessages.CARDS_EMPTY;
-            StringBuilder sb = new StringBuilder("Карточки в колоде «" + deckOpt.get().getName() + "»:\n");
-            for (int i = 0; i < cards.size(); i++) {
-                sb.append(i + 1).append(". ").append(cards.get(i).getFront())
-                        .append(" — ").append(cards.get(i).getBack()).append("\n");
+            if (activeDeckOptional.isEmpty()) {
+                return BotMessages.DECK_NOT_SELECTED;
             }
-            return sb.toString();
+
+            Deck activeDeck = activeDeckOptional.get();
+            List<Card> cards = cardRepository.findByDeckId(activeDeck.getId());
+
+            if (cards.isEmpty()) {
+                return BotMessages.CARDS_EMPTY;
+            }
+
+            StringBuilder result = new StringBuilder(
+                    "Карточки в колоде «" + activeDeck.getName() + "»:\n"
+            );
+
+            for (int i = 0; i < cards.size(); i++) {
+                Card card = cards.get(i);
+
+                result.append(i + 1)
+                        .append(". ")
+                        .append(card.getFront())
+                        .append(" — ")
+                        .append(card.getBack())
+                        .append("\n");
+            }
+
+            return result.toString();
         }
 
         if (command.equals("/addcard")) {
-            if (deckOpt.isEmpty()) return BotMessages.DECK_NOT_SELECTED;
-            pendingInputs.put(chatId, new String[]{"ADD_FRONT"});
+            if (activeDeckOptional.isEmpty()) {
+                return BotMessages.DECK_NOT_SELECTED;
+            }
+
+            pendingInputs.put(telegramId, new String[]{"ADD_FRONT"});
             return BotMessages.CARD_ASK_FRONT;
         }
 
         if (command.startsWith("/editcard") || command.startsWith("/deletecard")) {
-            if (deckOpt.isEmpty()) return BotMessages.DECK_NOT_SELECTED;
-            List<Card> cards = cardRepository.findByDeckId(deckOpt.get().getId());
-            String[] p = rawText.split("\\s+");
-            if (p.length < 2) return BotMessages.INVALID_INDEX;
+            if (activeDeckOptional.isEmpty()) {
+                return BotMessages.DECK_NOT_SELECTED;
+            }
+
+            List<Card> cards = cardRepository.findByDeckId(
+                    activeDeckOptional.get().getId()
+            );
+
+            String[] parts = rawText.split("\\s+");
+
+            if (parts.length != 2) {
+                return BotMessages.INVALID_INDEX;
+            }
+
             try {
-                int idx = Integer.parseInt(p[1]);
-                if (idx < 1 || idx > cards.size()) return BotMessages.INVALID_INDEX;
-                UUID targetId = cards.get(idx - 1).getId();
+                int index = Integer.parseInt(parts[1]);
+
+                if (index < 1 || index > cards.size()) {
+                    return BotMessages.INVALID_INDEX;
+                }
+
+                UUID targetCardId = cards.get(index - 1).getId();
+
                 if (command.startsWith("/deletecard")) {
-                    cardRepository.deleteById(targetId);
+                    cardRepository.deleteById(targetCardId);
                     return BotMessages.CARD_DELETED;
                 }
-                pendingInputs.put(chatId, new String[]{"EDIT_FRONT", targetId.toString()});
+
+                pendingInputs.put(
+                        telegramId,
+                        new String[]{"EDIT_FRONT", targetCardId.toString()}
+                );
+
                 return BotMessages.CARD_ASK_FRONT;
-            } catch (NumberFormatException e) {
+
+            } catch (NumberFormatException exception) {
                 return BotMessages.INVALID_INDEX;
             }
         }
 
         return null;
     }
-
 }
