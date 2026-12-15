@@ -14,7 +14,11 @@ public class InMemoryUserRepository implements UserRepository {
 
     @Override
     public void save(User user) {
-        users.add(user);
+        if (existsById(user.getId())) {
+            update(user);
+        } else {
+            users.add(user);
+        }
     }
 
     @Override
@@ -35,6 +39,10 @@ public class InMemoryUserRepository implements UserRepository {
                 return;
             }
         }
+
+        throw new IllegalArgumentException(
+                "User not found: " + user.getId()
+        );
     }
 
     @Override
@@ -44,6 +52,10 @@ public class InMemoryUserRepository implements UserRepository {
 
     @Override
     public Optional<User> findByTelegramId(Long telegramId) {
+        if (telegramId == null) {
+            throw new IllegalArgumentException("Telegram ID cannot be null");
+        }
+
         for (User user : users) {
             if (telegramId.equals(user.getTelegramId())) {
                 return Optional.of(user);
