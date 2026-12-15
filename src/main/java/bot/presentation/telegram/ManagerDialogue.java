@@ -308,6 +308,7 @@ public class ManagerDialogue {
         return BotMessages.TELEGRAM_CARD_PROMPT.formatted(card.getFront());
     }
 
+    // обработчик команд управления колодами и карточками
     private String handleContentManagement(Long telegramId, String rawText, String command) {
         if (!welcomedChats.contains(telegramId)) {
             return null;
@@ -319,8 +320,10 @@ public class ManagerDialogue {
             return BotMessages.TELEGRAM_START_REQUIRED;
         }
 
+        // Определяем UUID пользователя
         UUID userId = user.get().getId();
 
+        // сброс любого незавершённого ввода (создание колоды, добавление или правку карточки
         if (command.equals("/cancel")) {
             pendingInputs.remove(telegramId);
             return BotMessages.ACTION_CANCELLED;
@@ -332,12 +335,15 @@ public class ManagerDialogue {
         if (pending != null) {
             pendingInputs.remove(telegramId);
 
+            // Достаём текущую выбранную колоду пользователя
             UUID activeDeckId = activeDeckIds.get(telegramId);
 
             Optional<Deck> deckOpt = activeDeckId == null
                     ? Optional.empty()
                     : deckRepository.findById(activeDeckId);
 
+
+            // Смотрим шаг ввода кот сейчас выполняется
             return switch (pending[0]) {
                 case "NEW_DECK" -> {
                     Deck newDeck = new Deck(idGenerator.get(), rawText, userId);
@@ -348,8 +354,8 @@ public class ManagerDialogue {
                 case "RENAME_DECK" -> {
                     if (deckOpt.isEmpty()) yield BotMessages.DECK_NOT_SELECTED;
                     Deck d = deckOpt.get();
-                    d.setName(rawText);
-                    deckRepository.update(d);
+                    d.setName(rawText); // Меняем имя колоды
+                    deckRepository.update(d); // Сохраняем изменение
                     yield BotMessages.DECK_RENAMED.formatted(d.getName());
                 }
                 case "ADD_FRONT" -> {
@@ -357,6 +363,7 @@ public class ManagerDialogue {
                     yield BotMessages.CARD_ASK_BACK;
                 }
                 case "ADD_BACK" -> {
+                    // Обе стороны введены: pending[1] — слово, rawText — перевод. Создаём и сохраняем карточку
                     if (deckOpt.isEmpty()) yield BotMessages.DECK_NOT_SELECTED;
                     Card c = new Card(idGenerator.get(), deckOpt.get().getId(), pending[1], rawText);
                     cardRepository.save(c);
@@ -367,11 +374,12 @@ public class ManagerDialogue {
                     yield BotMessages.CARD_ASK_BACK;
                 }
                 case "EDIT_BACK" -> {
+                    // Находим карточку по сохранённому UUID и перезаписываем ей обе стороны
                     Optional<Card> cOpt = cardRepository.findById(UUID.fromString(pending[1]));
                     if (cOpt.isEmpty()) yield BotMessages.INVALID_INDEX;
                     Card c = cOpt.get();
-                    c.setFront(pending[2]);
-                    c.setBack(rawText);
+                    c.setFront(pending[2]); // Новый вопрос
+                    c.setBack(rawText); // Новый ответ
                     cardRepository.update(c);
                     yield BotMessages.CARD_UPDATED.formatted(c.getFront(), c.getBack());
                 }
@@ -379,6 +387,7 @@ public class ManagerDialogue {
             };
         }
 
+        //выводит пронумерованный список всех колод пользователя
         if (command.equals("/decks")) {
             List<Deck> list = deckRepository.findByUserId(userId);
 
@@ -391,7 +400,7 @@ public class ManagerDialogue {
 
             for (int i = 0; i < list.size(); i++) {
                 Deck d = list.get(i);
-
+                // Помечаем текущую выбранную колоду
                 sb.append(i + 1)
                         .append(". ")
                         .append(d.getName())
@@ -402,19 +411,20 @@ public class ManagerDialogue {
             return sb.append("\nВыбрать колоду: /selectdeck <номер>").toString();
         }
 
+        //переключает активную колоду по её порядковому номеру в списке
         if (command.startsWith("/selectdeck")) {
             List<Deck> list = deckRepository.findByUserId(userId);
-            String[] p = rawText.split("\\s+");
+            String[] p = rawText.split("\\s+"); // Делим строку по пробела
 
             if (p.length < 2) {
                 return BotMessages.INVALID_INDEX;
-            }
+            } // Если номер не указали
 
             try {
-                int idx = Integer.parseInt(p[1]);
+                int idx = Integer.parseInt(p[1]);// Превращаем номер в целое число
 
                 if (idx < 1 || idx > list.size()) {
-                    return BotMessages.INVALID_INDEX;
+                    return BotMessages.INVALID_INDEX; // Проверка границ списка
                 }
 
                 Deck sel = list.get(idx - 1);
@@ -427,6 +437,7 @@ public class ManagerDialogue {
             }
         }
 
+        //запускает создание новой колоды
         if (command.equals("/newdeck")) {
             pendingInputs.put(telegramId, new String[]{"NEW_DECK"});
             return BotMessages.DECK_ASK_NAME;
@@ -438,6 +449,8 @@ public class ManagerDialogue {
                 ? Optional.empty()
                 : deckRepository.findById(activeDeckId);
 
+
+        //переименование текущей колоды
         if (command.equals("/renamedeck")) {
             if (activeDeckOptional.isEmpty()) {
                 return BotMessages.DECK_NOT_SELECTED;
@@ -447,6 +460,7 @@ public class ManagerDialogue {
             return BotMessages.DECK_ASK_NEW_NAME;
         }
 
+        //удал текущую колоду и переключает на первую оставшуюся
         if (command.equals("/deletedeck")) {
             if (activeDeckOptional.isEmpty()) {
                 return BotMessages.DECK_NOT_SELECTED;
@@ -464,6 +478,7 @@ public class ManagerDialogue {
             return BotMessages.DECK_DELETED;
         }
 
+        //выводит пронумерованный список всех карточек в текущей колоде
         if (command.equals("/cards")) {
             if (activeDeckOptional.isEmpty()) {
                 return BotMessages.DECK_NOT_SELECTED;
@@ -494,6 +509,8 @@ public class ManagerDialogue {
             return result.toString();
         }
 
+
+        //запуск добавления карточки (переводит чат в режим ожидания лицевой стороны)
         if (command.equals("/addcard")) {
             if (activeDeckOptional.isEmpty()) {
                 return BotMessages.DECK_NOT_SELECTED;
@@ -503,6 +520,7 @@ public class ManagerDialogue {
             return BotMessages.CARD_ASK_FRONT;
         }
 
+        //редактирование или удаление карточки по её номеру
         if (command.startsWith("/editcard") || command.startsWith("/deletecard")) {
             if (activeDeckOptional.isEmpty()) {
                 return BotMessages.DECK_NOT_SELECTED;
@@ -527,6 +545,7 @@ public class ManagerDialogue {
 
                 UUID targetCardId = cards.get(index - 1).getId();
 
+                // Если это удаление — сразу удаляем карточку по UUID
                 if (command.startsWith("/deletecard")) {
                     cardRepository.deleteById(targetCardId);
                     return BotMessages.CARD_DELETED;

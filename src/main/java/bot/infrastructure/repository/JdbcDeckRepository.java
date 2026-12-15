@@ -88,7 +88,7 @@ public class JdbcDeckRepository implements DeckRepository {
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             // Подставляем значения из объекта Deck на место ?
-            statement.setObject(1, deck.getId());
+            statement.setObject(1, deck.getId()); // UUID колоды
             statement.setObject(2, deck.getUserId());
             statement.setString(3, deck.getName());
 
@@ -126,8 +126,8 @@ public class JdbcDeckRepository implements DeckRepository {
 
             statement.setObject(1, deckId); // ID удаляемой колоды
 
-            statement.executeUpdate();
-        } catch (SQLException e) {
+            statement.executeUpdate(); //подгрузили правки
+        } catch (SQLException e) { //искл
             throw new RuntimeException("Failed to delete deck", e);
         }
     }
