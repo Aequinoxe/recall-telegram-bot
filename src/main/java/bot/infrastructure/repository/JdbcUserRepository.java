@@ -1,4 +1,3 @@
-
 package bot.infrastructure.repository;
 
 import bot.application.repository.UserRepository;
@@ -25,6 +24,15 @@ public class JdbcUserRepository implements UserRepository {
 
     @Override
     public void save(User user) {
+        if (existsById(user.getId())) {
+            update(user);
+        } else {
+            insert(user);
+        }
+    }
+
+    //Создаёт нового пользователя в базе данных
+    private void insert(User user) {
         String sql = """
                 INSERT INTO users
                 (id, telegram_id, name, last_review_at, streak_days, notifications_enabled)
@@ -148,7 +156,8 @@ public class JdbcUserRepository implements UserRepository {
     public void update(User user) {
         String sql = """
             UPDATE users
-            SET name = ?,
+            SET telegram_id = ?,
+                name = ?,
                 last_review_at = ?,
                 streak_days = ?,
                 notifications_enabled = ?
@@ -158,19 +167,31 @@ public class JdbcUserRepository implements UserRepository {
         try (Connection connection = connectionFactory.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setString(1, user.getName());
-
-            if (user.getLastReviewAt() == null) {
-                statement.setNull(2, Types.TIMESTAMP_WITH_TIMEZONE);
+            if (user.getTelegramId() == null) {
+                statement.setNull(1, Types.BIGINT);
             } else {
-                statement.setObject(2, user.getLastReviewAt().atOffset(ZoneOffset.UTC));
+                statement.setLong(1, user.getTelegramId());
             }
 
-            statement.setInt(3, user.getStreakDays());
-            statement.setBoolean(4, user.isNotificationsEnabled());
-            statement.setObject(5, user.getId());
+            statement.setString(2, user.getName());
 
-            statement.executeUpdate();
+            if (user.getLastReviewAt() == null) {
+                statement.setNull(3, Types.TIMESTAMP_WITH_TIMEZONE);
+            } else {
+                statement.setObject(3, user.getLastReviewAt().atOffset(ZoneOffset.UTC));
+            }
+
+            statement.setInt(4, user.getStreakDays());
+            statement.setBoolean(5, user.isNotificationsEnabled());
+            statement.setObject(6, user.getId());
+
+            int updatedRows = statement.executeUpdate();
+
+            if (updatedRows == 0) {
+                throw new IllegalArgumentException(
+                        "User not found: " + user.getId()
+                );
+            }
 
         } catch (SQLException e) {
             throw new RuntimeException("Could not update user", e);

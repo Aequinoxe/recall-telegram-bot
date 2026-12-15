@@ -150,7 +150,12 @@ public class TelegramBot extends TelegramLongPollingBot {
                 || command.equals("4")
                 || command.equals("easy")) {
 
-            if (!response.equals(BotMessages.TELEGRAM_TRAINING_FINISHED)) {
+            String cardPromptPrefix = BotMessages.TELEGRAM_CARD_PROMPT.substring(
+                    0,
+                    BotMessages.TELEGRAM_CARD_PROMPT.indexOf("%s")
+            );
+
+            if (response.startsWith(cardPromptPrefix)) {
                 rows.add(List.of(
                         createButton("👀 Показать ответ", "/flip")
                 ));

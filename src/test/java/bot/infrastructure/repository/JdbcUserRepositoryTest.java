@@ -39,6 +39,27 @@ class JdbcUserRepositoryTest extends JdbcRepositoryTestSupport {
     }
 
     @Test
+    void saveShouldUpdateExistingUser() {
+        UUID id = UUID.randomUUID();
+
+        User user = new User(id, "Alice");
+        repository.save(user);
+
+        user.setName("Bob");
+        user.setStreakDays(10);
+        user.setNotificationsEnabled(false);
+
+        repository.save(user);
+
+        User updated = repository.findById(id).orElseThrow();
+
+        assertEquals(id, updated.getId());
+        assertEquals("Bob", updated.getName());
+        assertEquals(10, updated.getStreakDays());
+        assertFalse(updated.isNotificationsEnabled());
+    }
+
+    @Test
     void findByIdShouldReturnEmptyWhenUserDoesNotExist() {
         assertTrue(repository.findById(UUID.randomUUID()).isEmpty());
     }
@@ -73,6 +94,7 @@ class JdbcUserRepositoryTest extends JdbcRepositoryTestSupport {
 
         assertTrue(repository.existsById(id));
     }
+
     @Test
     void saveAndFindByTelegramIdShouldWork() {
         UUID id = UUID.randomUUID();
@@ -89,6 +111,7 @@ class JdbcUserRepositoryTest extends JdbcRepositoryTestSupport {
         assertEquals(telegramId, result.get().getTelegramId());
         assertEquals("Alice", result.get().getName());
     }
+
     @Test
     void findByTelegramIdShouldReturnEmptyWhenUserDoesNotExist() {
         assertTrue(repository.findByTelegramId(999999999L).isEmpty());
