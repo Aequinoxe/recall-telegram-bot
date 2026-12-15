@@ -126,8 +126,8 @@ public class JdbcDeckRepository implements DeckRepository {
 
             statement.setObject(1, deckId); // ID удаляемой колоды
 
-            statement.executeUpdate();
-        } catch (SQLException e) {
+            statement.executeUpdate(); //подгрузили правки
+        } catch (SQLException e) { //искл
             throw new RuntimeException("Failed to delete deck", e);
         }
     }
